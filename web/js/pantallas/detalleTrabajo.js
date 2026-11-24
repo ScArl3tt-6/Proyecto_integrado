@@ -96,7 +96,10 @@ export function renderDetalleTrabajo(main, sesion, codigo) {
       const listaMateriales = el('ul', { class: 'lista-reglas' });
       contenedor.appendChild(listaMateriales);
       cargarMateriales(listaMateriales, trabajo.estado);
-      if (tienePermiso(sesion.rol, 'MATERIAL_REGISTRAR')) {
+      // HM-02 (Informe 3 / pruebas manuales, 21-11-2026): el formulario se veía incluso en un
+      // trabajo ya TERMINADO (sin sentido: ya no hay nada que producir). El permiso decide QUIÉN
+      // puede verlo; el estado decide CUÁNDO, igual que ya hace el servidor.
+      if (tienePermiso(sesion.rol, 'MATERIAL_REGISTRAR') && trabajo.estado !== 'TERMINADO') {
         contenedor.appendChild(formularioMaterial(trabajo, listaMateriales));
       }
     }

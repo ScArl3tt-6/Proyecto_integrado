@@ -326,6 +326,9 @@ function crearServicioTrabajos({ pg, bitacora }) {
   // anterior en vez de duplicar la fila (la tabla ya tiene PRIMARY KEY (id_trabajo, id_material)).
   async function registrarMaterial(usuario, codigo, { idMaterial, cantidad, medida }) {
     const trabajo = await obtenerPorCodigo(codigo);
+    // HM-02 (Informe 3 / pruebas manuales, 21-11-2026): no había ningún control de estado; se
+    // podían registrar materiales en un trabajo ya TERMINADO, abierto desde el Panel general.
+    if (trabajo.estado === 'TERMINADO') throw new ErrorNegocio('Este trabajo ya terminó: no se pueden registrar más materiales.', 409);
     const { rows: materialRows } = await pg.query('SELECT nombre, unidad FROM material WHERE id_material = $1', [idMaterial]);
     const material = materialRows[0];
     if (!material) throw new ErrorNegocio('Material no válido', 400);
