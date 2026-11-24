@@ -197,7 +197,11 @@ export function tarjetaTrabajo(trabajo, { accion, detalleExtra } = {}) {
     el('p', { class: 'tarjeta-trabajo-descripcion' }, trabajo.descripcion),
     el('p', { class: 'tarjeta-trabajo-meta' }, `${trabajo.tipo} · ${trabajo.cantidad} unidades`),
     el('p', { class: 'tarjeta-trabajo-meta' }, `Compromiso: ${formatoFecha(trabajo.fecha_compromiso)}`),
-    trabajo.atrasado ? el('p', { class: 'tarjeta-trabajo-meta' }, `Debía estar listo el ${formatoFecha(trabajo.fecha_compromiso)} y todavía no termina.`) : null,
+    // HM-07 (Informe 3 / pruebas manuales, 21-11-2026): antes era un texto plano, igual que
+    // "Compromiso: ..." o "Bordado · 40 unidades" — el mismo peso visual que un dato cualquiera,
+    // aunque ya hubiera un chip rojo "Atrasado" junto al código. Misma caja destacada que ya se usa
+    // para el motivo de un rechazo o de materiales faltantes, no solo texto suelto.
+    trabajo.atrasado ? aviso('error', `Debía estar listo el ${formatoFecha(trabajo.fecha_compromiso)} y todavía no termina.`) : null,
     tieneEtapas ? el('p', { class: 'tarjeta-trabajo-meta' }, textoEtapaActualSiguiente(trabajo)) : (trabajo.etapa_actual ? el('p', { class: 'tarjeta-trabajo-meta' }, `Etapa actual: ${trabajo.etapa_actual}`) : null),
     tieneEtapas && trabajo.etapas.length ? listaEtapas(trabajo.etapas) : null,
     detalleExtra || null,
