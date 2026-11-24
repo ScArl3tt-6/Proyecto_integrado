@@ -82,7 +82,10 @@ export function renderNovedades(main) {
       const boton = el('button', {
         type: 'button', class: `boton boton-chip ${activo ? 'boton-primario' : 'boton-secundario'}`, 'aria-pressed': String(activo),
       }, f.etiqueta);
-      boton.addEventListener('click', () => { filtroActivo = f.clave; pintarLista(); });
+      // HM-06 (Informe 3 / pruebas manuales, 21-11-2026): faltaba volver a pintar los propios
+      // botones de filtro al hacer clic — la lista sí filtraba bien, pero el botón activo se
+      // quedaba pegado en "Todas" sin importar cuál se hubiera elegido de verdad.
+      boton.addEventListener('click', () => { filtroActivo = f.clave; pintarFiltros(); pintarLista(); });
       filaFiltros.appendChild(boton);
     }
   }
