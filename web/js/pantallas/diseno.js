@@ -248,6 +248,15 @@ export function renderEnviarPropuesta(main, sesion, codigo, irA) {
       const error = archivoValido(archivo);
       if (error) return mostrar('error', `"${archivo.name}": ${error}`);
     }
+    // HM-01 (Informe 3 / pruebas manuales, 21-11-2026): mismo control que el servidor, en los 5
+    // campos de texto libre de este formulario (especificaciones + comentario).
+    const CAMPOS_TEXTO_LIBRE = [
+      ['Técnica', campoTecnica], ['Ubicación', campoUbicacion], ['Medidas', campoMedidas],
+      ['Colores', campoColores], ['Comentario', campoComentario],
+    ];
+    for (const [etiqueta, campo] of CAMPOS_TEXTO_LIBRE) {
+      if (/[<>]/.test(campo.value)) return mostrar('error', `"${etiqueta}": no se permiten los caracteres "<" ni ">".`);
+    }
 
     boton.disabled = true;
     boton.textContent = 'Enviando…';

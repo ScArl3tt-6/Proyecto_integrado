@@ -184,6 +184,14 @@ export function abrirDialogoMotivo({ titulo, etiqueta = 'Motivo', minimo = 5, ma
         error.hidden = false;
         return;
       }
+      // HM-01 (Informe 3 / pruebas manuales, 21-11-2026): mismo control que el servidor, para que
+      // el error aparezca junto al campo en vez de solo como un 400 genérico tras enviar.
+      if (/[<>]/.test(valor)) {
+        campo.setAttribute('aria-invalid', 'true');
+        error.textContent = 'No se permiten los caracteres "<" ni ">".';
+        error.hidden = false;
+        return;
+      }
       terminar(valor);
     });
 

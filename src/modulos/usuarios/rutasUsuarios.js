@@ -2,6 +2,7 @@
 const express = require('express');
 const { z } = require('zod');
 const { autorizar, validar } = require('../../middleware/seguridad');
+const { SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS } = require('../../dominio/textoSeguro');
 
 const roles = z.enum(['ADMINISTRADOR', 'PRODUCCION', 'DISENO', 'VENDEDOR', 'OPERARIO']);
 const areas = z.enum(['Ventas', 'Diseño', 'Bordado', 'Sublimación', 'Letreros', 'Grabado', 'Impresión gran formato', 'Administración']);
@@ -9,7 +10,7 @@ const areas = z.enum(['Ventas', 'Diseño', 'Bordado', 'Sublimación', 'Letreros'
 // Sin "contrasena": Administración no la fija (ni la conoce). La cuenta se crea con un enlace de
 // primer acceso, igual que un restablecimiento (punto 7 de la revisión del equipo, 19-11-2026).
 const esquemaNuevo = z.strictObject({
-  nombre: z.string().trim().min(3).max(80),
+  nombre: z.string().trim().min(3).max(80).regex(SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS),
   correo: z.email().max(120),
   rol: roles,
   area: areas.optional(),

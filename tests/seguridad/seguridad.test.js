@@ -94,19 +94,62 @@ describe('Pruebas de seguridad (amenazas de la sección 7.4)', () => {
     expect(res.body.campos).toEqual(['(general)']);
   });
 
-  test('CP-25 XSS: el comentario se guarda como texto y la API envía cabeceras de protección', async () => {
+  // HM-01 (Informe 3 / pruebas manuales, 21-11-2026): antes, un "<" o ">" se guardaba tal cual
+  // como texto plano (seguro en esta app porque el navegador nunca usa innerHTML, ver web/js/ui.js)
+  // y esta prueba comprobaba exactamente eso. El docente pidió un control más estricto: el
+  // servidor debe RECHAZAR esos caracteres en el borde, no solo guardarlos a salvo. Reemplaza la
+  // prueba anterior (ya no aplica: ese comentario ahora da 400, no 201).
+  test('CP-25 XSS: el servidor rechaza "<"/">" en campos de texto libre, con cabeceras de protección', async () => {
     const codigo = (await jorge.post('/api/trabajos', { idTipo: 5, descripcion: 'Pendón evento', cantidad: 2, fechaCompromiso: fechaEnDias(6) })).body.codigo;
     await valentina.post(`/api/trabajos/${codigo}/tomar-diseno`);
     const carga = '<img src=x onerror="alert(document.cookie)">';
     const envio = await valentina.post(`/api/disenos/trabajos/${codigo}`, {
       archivos: [{ nombre: 'pendon.pdf', tipoMime: 'application/pdf', contenidoBase64: CABECERAS.pdf }], comentario: carga,
     });
-    const detalle = await marcela.get(`/api/disenos/${envio.body.idDiseno}`);
-    expect(detalle.headers['content-type']).toMatch(/application\/json/);
-    expect(detalle.headers['content-security-policy']).toContain("script-src 'self'");
-    expect(detalle.headers['x-content-type-options']).toBe('nosniff');
-    expect(detalle.headers['x-powered-by']).toBeUndefined();
-    expect(detalle.body.propuesta.comentarios[0].texto).toBe(carga);
+    expect(envio.status).toBe(400);
+    expect(envio.body.campos).toEqual(['comentario']);
+    expect(envio.headers['content-type']).toMatch(/application\/json/);
+    expect(envio.headers['content-security-policy']).toContain("script-src 'self'");
+    expect(envio.headers['x-content-type-options']).toBe('nosniff');
+    expect(envio.headers['x-powered-by']).toBeUndefined();
+  });
+
+  // HM-01, continuación: el mismo control en cada campo de texto libre que el docente nombró
+  // (descripción, comentario, motivo —dos endpoints distintos—, nombre y especificaciones), cada
+  // uno con su propio nombre de campo en la respuesta, nunca un 201 silencioso.
+  test('HM-01 "<"/">" se rechaza en descripción, motivo (detener y rechazar diseño), nombre y especificaciones', async () => {
+    const carga = '<script>alert(1)</script>';
+
+    const solicitud = await jorge.post('/api/trabajos', { idTipo: 1, descripcion: carga, cantidad: 1, fechaCompromiso: fechaEnDias(5) });
+    expect(solicitud.status).toBe(400);
+    expect(solicitud.body.campos).toEqual(['descripcion']);
+
+    const codigo = (await jorge.post('/api/trabajos', { idTipo: 1, descripcion: 'Gorros para HM-01', cantidad: 3, fechaCompromiso: fechaEnDias(5) })).body.codigo;
+    await valentina.post(`/api/trabajos/${codigo}/tomar-diseno`);
+
+    const propuestaConEspecificaciones = await valentina.post(`/api/disenos/trabajos/${codigo}`, {
+      archivos: [{ nombre: 'gorro.pdf', tipoMime: 'application/pdf', contenidoBase64: CABECERAS.pdf }],
+      especificaciones: { tecnica: carga },
+    });
+    expect(propuestaConEspecificaciones.status).toBe(400);
+    expect(propuestaConEspecificaciones.body.campos).toEqual(['especificaciones.tecnica']);
+
+    const propuesta = await valentina.post(`/api/disenos/trabajos/${codigo}`, {
+      archivos: [{ nombre: 'gorro.pdf', tipoMime: 'application/pdf', contenidoBase64: CABECERAS.pdf }],
+    });
+    expect(propuesta.status).toBe(201);
+
+    const rechazo = await marcela.post(`/api/disenos/${propuesta.body.idDiseno}/decision`, { decision: 'RECHAZADO', motivo: carga });
+    expect(rechazo.status).toBe(400);
+    expect(rechazo.body.campos).toEqual(['motivo']);
+
+    const detener = await marcela.post(`/api/trabajos/${codigoBordado}/detener`, { motivo: carga });
+    expect(detener.status).toBe(400);
+    expect(detener.body.campos).toEqual(['motivo']);
+
+    const nuevoUsuario = await koto.post('/api/usuarios', { nombre: carga, correo: 'hm01@kotoduo.test', rol: 'VENDEDOR', area: 'Ventas' });
+    expect(nuevoUsuario.status).toBe(400);
+    expect(nuevoUsuario.body.campos).toEqual(['nombre']);
   });
 
   test('CP-26 carga de archivos: se rechazan SVG y archivos con firma falsa', async () => {

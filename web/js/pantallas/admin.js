@@ -87,6 +87,8 @@ export function renderUsuarios(main, sesion, irA) {
     const nombre = campoNombre.value.trim();
     if (!nombre) { marcarErrorAlta(campoNombre, errorNombre, 'Escribe el nombre.'); valido = false; }
     else if (nombre.length < 3) { marcarErrorAlta(campoNombre, errorNombre, 'Escribe al menos 3 caracteres.'); valido = false; }
+    // HM-01 (Informe 3 / pruebas manuales, 21-11-2026): mismo control que el servidor.
+    else if (/[<>]/.test(nombre)) { marcarErrorAlta(campoNombre, errorNombre, 'No se permiten los caracteres "<" ni ">".'); valido = false; }
     if (!campoCorreo.value.trim()) { marcarErrorAlta(campoCorreo, errorCorreo, 'Escribe un correo.'); valido = false; }
     if (!valido) return;
 

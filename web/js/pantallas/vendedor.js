@@ -116,6 +116,8 @@ export function renderNuevaSolicitud(main, sesion, irA) {
     const descripcion = campoDescripcion.value.trim();
     if (!descripcion) { marcarErrorCampo(campoDescripcion, errorDescripcion, 'Escribe una descripción.'); valido = false; }
     else if (descripcion.length < 5) { marcarErrorCampo(campoDescripcion, errorDescripcion, 'Escribe al menos 5 caracteres.'); valido = false; }
+    // HM-01 (Informe 3 / pruebas manuales, 21-11-2026): mismo control que el servidor.
+    else if (/[<>]/.test(descripcion)) { marcarErrorCampo(campoDescripcion, errorDescripcion, 'No se permiten los caracteres "<" ni ">".'); valido = false; }
     if (!campoFecha.value) { marcarErrorCampo(campoFecha, errorFecha, 'Elige una fecha comprometida.'); valido = false; }
     else if (campoFecha.value < hoy) { marcarErrorCampo(campoFecha, errorFecha, 'Elige una fecha desde hoy en adelante.'); valido = false; }
     if (!valido) return;

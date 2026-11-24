@@ -2,6 +2,7 @@
 const express = require('express');
 const { z } = require('zod');
 const { autorizar, autorizarAlguno, validar } = require('../../middleware/seguridad');
+const { SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS } = require('../../dominio/textoSeguro');
 
 const codigoTrabajo = z.string().regex(/^KT-\d{4}-\d{4}$/);
 const estados = z.enum(['SOLICITADO', 'EN_DISENO', 'PENDIENTE_APROBACION', 'EN_PRODUCCION', 'DETENIDO', 'TERMINADO']);
@@ -10,7 +11,7 @@ const areas = z.enum(['Ventas', 'Diseño', 'Bordado', 'Sublimación', 'Letreros'
 // strictObject: cualquier campo no declarado (por ejemplo, teléfono del cliente o monto) se rechaza
 const esquemaSolicitud = z.strictObject({
   idTipo: z.number().int().positive(),
-  descripcion: z.string().trim().min(5).max(300),
+  descripcion: z.string().trim().min(5).max(300).regex(SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS),
   cantidad: z.number().int().min(1).max(100000),
   fechaCompromiso: z.iso.date(),
 });
@@ -32,7 +33,7 @@ const esquemaListado = z.strictObject({
   // porque solo "Mis solicitudes" la necesita; para el resto es peso de más en la respuesta.
   conEtapas: z.coerce.boolean().optional(),
 });
-const esquemaMotivo = z.strictObject({ motivo: z.string().trim().min(5).max(300) });
+const esquemaMotivo = z.strictObject({ motivo: z.string().trim().min(5).max(300).regex(SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS) });
 const esquemaMaterial = z.strictObject({
   idMaterial: z.number().int().positive(),
   cantidad: z.number().positive().max(100000),
