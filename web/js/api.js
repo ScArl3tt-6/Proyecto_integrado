@@ -3,7 +3,11 @@
 
 // Rutas donde un 401 es una respuesta de negocio (credenciales o contraseña actual incorrectas),
 // no una sesión expirada: en estas nunca se intenta renovar.
-const RUTAS_SIN_RENOVACION = new Set(['/auth/login', '/auth/login/verificar', '/auth/renovar', '/auth/cambiar-contrasena', '/auth/restablecer']);
+// HM-03 (Informe 3 / pruebas manuales, 21-11-2026): "/auth/mfa/desactivar" devuelve 401 con la
+// contraseña actual incorrecta (igual que "/auth/cambiar-contrasena", ya en esta lista) pero no
+// estaba aquí; el 401 se trataba como sesión expirada y cerraba la sesión en vez de mostrar el
+// error junto al campo (que la pantalla ya sabía hacer, ver web/js/pantallas/cuenta.js).
+const RUTAS_SIN_RENOVACION = new Set(['/auth/login', '/auth/login/verificar', '/auth/renovar', '/auth/cambiar-contrasena', '/auth/restablecer', '/auth/mfa/desactivar']);
 
 export class ApiError extends Error {
   constructor(status, cuerpo, retryAfter) {
