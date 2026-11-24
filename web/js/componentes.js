@@ -258,17 +258,31 @@ export const OPCIONES_ORDEN = [
   { valor: 'antiguos', etiqueta: 'Más antiguos' },
 ];
 
-// Texto de ayuda del selector de orden. Va SIEMPRE fuera de la fila de filtros (ver barraFiltros):
-// metido dentro de su propio ".campo", hacía que ese campo tuviera una línea más que sus vecinos y
-// "align-items: flex-end" los desalineaba (punto 2 de la revisión del equipo, 20-11-2026, segunda
-// vuelta — DEF-48).
-export const AYUDA_ORDEN = '"Entrega más próxima" ordena por la fecha de entrega comprometida; las otras dos, por fecha de creación.';
+// Texto de ayuda del selector de orden, según la opción elegida (HM-05, Informe 3 / pruebas
+// manuales, 21-11-2026): antes era una sola frase fija, la misma sin importar qué opción estuviera
+// elegida ("entrega más próxima ordena..., las otras dos por fecha de creación"), que no decía cuál
+// de las tres estaba aplicada en ese momento.
+const AYUDA_POR_OPCION_ORDEN = {
+  entrega_proxima: 'Ordenando por la fecha de entrega comprometida, la más próxima primero.',
+  recientes: 'Ordenando por fecha de creación, la más reciente primero.',
+  antiguos: 'Ordenando por fecha de creación, la más antigua primero.',
+};
 
+// Va SIEMPRE fuera de la fila de filtros (ver barraFiltros): metido dentro de su propio ".campo",
+// hacía que ese campo tuviera una línea más que sus vecinos y "align-items: flex-end" los
+// desalineaba (punto 2 de la revisión del equipo, 20-11-2026, segunda vuelta — DEF-48). Por eso
+// selectorOrden() devuelve el campo y la ayuda por separado: quien llama arma la fila con el
+// primero y pone el segundo debajo, fuera de ella.
 export function selectorOrden({ id = 'orden', valor = 'entrega_proxima', alCambiar }) {
   const select = el('select', { id },
     ...OPCIONES_ORDEN.map((o) => el('option', { value: o.valor, selected: o.valor === valor || undefined }, o.etiqueta)));
-  select.addEventListener('change', () => alCambiar(select.value));
-  return el('div', { class: 'campo' }, el('label', { for: id }, 'Ordenar por'), select);
+  const ayuda = el('p', { class: 'campo-ayuda' }, AYUDA_POR_OPCION_ORDEN[valor] || '');
+  select.addEventListener('change', () => {
+    ayuda.textContent = AYUDA_POR_OPCION_ORDEN[select.value] || '';
+    alCambiar(select.value);
+  });
+  const campo = el('div', { class: 'campo' }, el('label', { for: id }, 'Ordenar por'), select);
+  return { campo, ayuda };
 }
 
 // Barra de filtros ÚNICA y reutilizable (punto 2 de la revisión del equipo, 20-11-2026, segunda

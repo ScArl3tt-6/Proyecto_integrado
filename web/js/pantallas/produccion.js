@@ -1,6 +1,6 @@
 import { api, ApiError } from '../api.js';
 import { el, vaciar, aviso, abrirDialogoConfirmacion, abrirDialogoMotivo, enlaceVolver, conEspera } from '../ui.js';
-import { estadoVacio, estadoCarga, estadoError, paginador, TEXTO_ESPECIFICACION, TEXTO_ESTADO_DISENO, selectorOrden, barraFiltros, AYUDA_ORDEN } from '../componentes.js';
+import { estadoVacio, estadoCarga, estadoError, paginador, TEXTO_ESPECIFICACION, TEXTO_ESTADO_DISENO, selectorOrden, barraFiltros } from '../componentes.js';
 
 const MOTIVOS_RECHAZO = [
   'El diseño no cumple las medidas solicitadas',
@@ -37,14 +37,15 @@ export function renderAprobaciones(main, sesion, irA) {
   const campoBusqueda = el('input', { id: 'buscar-aprobaciones', type: 'text', placeholder: 'Ej.: KT-2026-0005 o "poleras"' });
   let orden = 'entrega_proxima';
   const contador = el('p', { class: 'campo-ayuda' }, '');
+  const ordenNodo = selectorOrden({ id: 'orden-aprobaciones', valor: orden, alCambiar: (v) => { orden = v; pagina = 1; cargar(); } });
 
   const contenedor = el('section', { class: 'contenedor' },
     el('h1', {}, 'Aprobaciones'),
     barraFiltros(
       el('div', { class: 'campo' }, el('label', { for: 'buscar-aprobaciones' }, 'Buscar por código o descripción'), campoBusqueda),
-      selectorOrden({ id: 'orden-aprobaciones', valor: orden, alCambiar: (v) => { orden = v; pagina = 1; cargar(); } }),
+      ordenNodo.campo,
     ),
-    el('p', { class: 'campo-ayuda' }, AYUDA_ORDEN),
+    ordenNodo.ayuda,
     contador,
   );
   const listaNodo = el('div', { class: 'lista-trabajos' });

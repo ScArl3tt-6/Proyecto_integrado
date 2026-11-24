@@ -1,6 +1,6 @@
 import { api, ApiError } from '../api.js';
 import { el, vaciar, aviso, etiquetaCampo, describirErrorApi } from '../ui.js';
-import { tarjetaTrabajo, estadoVacio, estadoCarga, estadoError, paginador, TEXTO_ESTADO, selectorOrden, barraFiltros, AYUDA_ORDEN } from '../componentes.js';
+import { tarjetaTrabajo, estadoVacio, estadoCarga, estadoError, paginador, TEXTO_ESTADO, selectorOrden, barraFiltros } from '../componentes.js';
 
 const CAMPOS_NUEVA_SOLICITUD = { idTipo: 'Tipo de trabajo', descripcion: 'Descripción', cantidad: 'Cantidad', fechaCompromiso: 'Fecha comprometida' };
 
@@ -8,6 +8,7 @@ export function renderMisSolicitudes(main, sesion, irA) {
   const filtroEstado = el('select', { id: 'filtro-estado' }, el('option', { value: '' }, 'Todos los estados'),
     ...Object.entries(TEXTO_ESTADO).map(([valor, texto]) => el('option', { value: valor }, texto)));
   let orden = 'entrega_proxima';
+  const ordenNodo = selectorOrden({ id: 'orden-mis-solicitudes', valor: orden, alCambiar: (v) => { orden = v; pagina = 1; cargar(); } });
 
   const contenedor = el('section', { class: 'contenedor' },
     el('div', { class: 'encabezado-pantalla' },
@@ -16,9 +17,9 @@ export function renderMisSolicitudes(main, sesion, irA) {
     ),
     barraFiltros(
       el('div', { class: 'campo' }, el('label', { for: 'filtro-estado' }, 'Filtrar por estado'), filtroEstado),
-      selectorOrden({ id: 'orden-mis-solicitudes', valor: orden, alCambiar: (v) => { orden = v; pagina = 1; cargar(); } }),
+      ordenNodo.campo,
     ),
-    el('p', { class: 'campo-ayuda' }, AYUDA_ORDEN),
+    ordenNodo.ayuda,
   );
   const listaNodo = el('div', { class: 'lista-trabajos' });
   const piePagina = el('div');

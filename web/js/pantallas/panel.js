@@ -1,6 +1,6 @@
 import { api } from '../api.js';
 import { el, vaciar } from '../ui.js';
-import { estadoVacio, estadoCarga, estadoError, chipEstado, selectorOrden, ordenarPorOpcion, barraFiltros, AYUDA_ORDEN } from '../componentes.js';
+import { estadoVacio, estadoCarga, estadoError, chipEstado, selectorOrden, ordenarPorOpcion, barraFiltros } from '../componentes.js';
 
 const GRUPOS = [
   { clave: 'ATRASADO', titulo: 'Atrasados' },
@@ -14,13 +14,14 @@ export function renderPanel(main, sesion, irA) {
   const tilesNodo = el('div', { class: 'panel-tiles' });
   const filtroArea = el('select', { id: 'filtro-area' }, el('option', { value: '' }, 'Todas las áreas'));
   let orden = 'entrega_proxima';
+  const ordenNodo = selectorOrden({ id: 'orden-panel', valor: orden, alCambiar: (v) => { orden = v; pintarLista(); } });
   const listaNodo = el('div', { class: 'lista-trabajos' });
   contenedor.appendChild(tilesNodo);
   contenedor.appendChild(barraFiltros(
     el('div', { class: 'campo' }, el('label', { for: 'filtro-area' }, 'Filtrar por área'), filtroArea),
-    selectorOrden({ id: 'orden-panel', valor: orden, alCambiar: (v) => { orden = v; pintarLista(); } }),
+    ordenNodo.campo,
   ));
-  contenedor.appendChild(el('p', { class: 'campo-ayuda' }, AYUDA_ORDEN));
+  contenedor.appendChild(ordenNodo.ayuda);
   contenedor.appendChild(listaNodo);
   main.appendChild(contenedor);
 

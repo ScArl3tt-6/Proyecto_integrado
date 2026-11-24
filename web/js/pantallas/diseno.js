@@ -1,6 +1,6 @@
 import { api, ApiError } from '../api.js';
 import { el, vaciar, aviso, abrirDialogoConfirmacion, enlaceVolver, etiquetaCampo, describirErrorApi } from '../ui.js';
-import { tarjetaTrabajo, estadoVacio, estadoCarga, estadoError, selectorOrden, ordenarPorOpcion, barraFiltros, AYUDA_ORDEN } from '../componentes.js';
+import { tarjetaTrabajo, estadoVacio, estadoCarga, estadoError, selectorOrden, ordenarPorOpcion, barraFiltros } from '../componentes.js';
 
 const CAMPOS_PROPUESTA = { archivos: 'Archivos', 'archivos.0.nombre': 'Archivos', 'archivos.0.contenidoBase64': 'Archivos', comentario: 'Comentario' };
 
@@ -29,11 +29,11 @@ export function renderBandejaDiseno(main, sesion, irA) {
   let datos = null;
 
   const filaFiltros = el('div', { class: 'filtros-lista', role: 'group', 'aria-label': 'Filtrar bandeja de diseño' });
-  const filaOrden = barraFiltros(selectorOrden({ id: 'orden-bandeja-diseno', valor: orden, alCambiar: (v) => { orden = v; pintarLista(); } }));
+  const ordenNodo = selectorOrden({ id: 'orden-bandeja-diseno', valor: orden, alCambiar: (v) => { orden = v; pintarLista(); } });
   const listaNodo = el('div', { class: 'lista-trabajos' });
   const contenedor = el('section', { class: 'contenedor' },
-    el('h1', {}, 'Bandeja de diseño'), filaFiltros, filaOrden,
-    el('p', { class: 'campo-ayuda' }, AYUDA_ORDEN),
+    el('h1', {}, 'Bandeja de diseño'), filaFiltros, barraFiltros(ordenNodo.campo),
+    ordenNodo.ayuda,
     listaNodo,
   );
   main.appendChild(contenedor);
