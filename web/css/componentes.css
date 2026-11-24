@@ -126,6 +126,10 @@
   flex-direction: column;
   gap: 8px;
   align-items: flex-start;
+  /* HM-04 (Informe 3 / pruebas manuales, 21-11-2026): un motivo u otro texto libre sin espacios
+     (un código, una URL) no se cortaba y producía scroll horizontal a 344/390px. */
+  overflow-wrap: anywhere;
+  min-width: 0;
 }
 .aviso-error { background: var(--error-bg); color: var(--error-tx); }
 .aviso-exito { background: var(--ok-bg); color: var(--ok-tx); }
@@ -259,7 +263,8 @@ dialog.dialogo::backdrop { background: rgba(9, 19, 43, .7); }
 /* Tarjeta única de trabajo, compartida por todos los perfiles */
 .tarjeta-trabajo { margin-bottom: var(--espacio-2); }
 .tarjeta-trabajo-encabezado { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 8px; }
-.tarjeta-trabajo-descripcion { font-weight: 600; margin-bottom: 4px; }
+/* HM-04: misma razón que ".aviso" arriba — una descripción sin espacios no se cortaba. */
+.tarjeta-trabajo-descripcion { font-weight: 600; margin-bottom: 4px; overflow-wrap: anywhere; }
 .tarjeta-trabajo-meta { color: var(--color-texto-secundario); font-size: var(--texto-14); margin: 0 0 2px; }
 .tarjeta-trabajo-accion { margin-top: var(--espacio-2); display: flex; justify-content: flex-end; }
 .lista-trabajos { display: flex; flex-direction: column; }
