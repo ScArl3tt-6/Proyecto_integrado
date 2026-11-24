@@ -1,0 +1,64 @@
+[
+  {
+    "paso": "estado_inicial",
+    "botones": [
+      {
+        "texto": "Todas",
+        "pressed": "true"
+      },
+      {
+        "texto": "No leídas",
+        "pressed": "false"
+      },
+      {
+        "texto": "Rechazos",
+        "pressed": "false"
+      },
+      {
+        "texto": "Aprobados",
+        "pressed": "false"
+      },
+      {
+        "texto": "En producción",
+        "pressed": "false"
+      },
+      {
+        "texto": "Terminados",
+        "pressed": "false"
+      }
+    ],
+    "hora": "2026-11-24T02:56:56.589Z"
+  },
+  {
+    "paso": "tras_click_rechazos",
+    "botones": [
+      {
+        "texto": "Todas",
+        "pressed": "false"
+      },
+      {
+        "texto": "No leídas",
+        "pressed": "false"
+      },
+      {
+        "texto": "Rechazos",
+        "pressed": "true"
+      },
+      {
+        "texto": "Aprobados",
+        "pressed": "false"
+      },
+      {
+        "texto": "En producción",
+        "pressed": "false"
+      },
+      {
+        "texto": "Terminados",
+        "pressed": "false"
+      }
+    ],
+    "rechazosQuedaMarcado": true,
+    "todasNoQuedaMarcado": true,
+    "hora": "2026-11-24T02:56:57.286Z"
+  }
+]

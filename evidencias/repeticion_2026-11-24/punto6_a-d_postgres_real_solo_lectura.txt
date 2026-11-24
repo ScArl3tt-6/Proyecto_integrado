@@ -1,0 +1,48 @@
+=== Punto 6 (a)-(d): base REAL de PostgreSQL, solo lectura, rol sst_app ===
+Fecha y hora de ejecución: 2026-11-24T03:03:42.581Z
+Rol usado para conectar: sst_app (confirmado abajo con current_user; nunca sst_propietario)
+
+Comando: SELECT current_user, session_user;
+Resultado: current_user=sst_app, session_user=sst_app
+
+--- (a) Prefijo del hash de contraseña por usuario (confirmar algoritmo, sin exponer el hash) ---
+Comando: SELECT id_usuario, id_rol, LEFT(hash_contrasena, 12) AS prefijo_hash FROM usuario ORDER BY id_usuario;
+  id_usuario=3 id_rol=1 prefijo_hash=$argon2id$v=... (OK, es argon2id)
+  id_usuario=4 id_rol=2 prefijo_hash=$argon2id$v=... (OK, es argon2id)
+  id_usuario=5 id_rol=3 prefijo_hash=$argon2id$v=... (OK, es argon2id)
+  id_usuario=6 id_rol=4 prefijo_hash=$argon2id$v=... (OK, es argon2id)
+  id_usuario=7 id_rol=5 prefijo_hash=$argon2id$v=... (OK, es argon2id)
+  id_usuario=8 id_rol=5 prefijo_hash=$argon2id$v=... (OK, es argon2id)
+  id_usuario=11 id_rol=5 prefijo_hash=$argon2id$v=... (OK, es argon2id)
+  id_usuario=14 id_rol=2 prefijo_hash=$argon2id$v=... (OK, es argon2id)
+Total de usuarios: 8. Todos usan argon2id: true
+
+--- (b) Estructura de "sesion" y "restablecimiento_contrasena" (se excluye la columna hash_token) ---
+Comando: SELECT column_name, data_type, is_nullable FROM information_schema.columns WHERE table_name IN ('sesion','restablecimiento_contrasena') AND column_name <> 'hash_token' ORDER BY table_name, ordinal_position;
+  Tabla: restablecimiento_contrasena
+    id_restablecimiento | uuid | nullable=NO
+    id_usuario | integer | nullable=NO
+    expira_en | timestamp with time zone | nullable=NO
+    usado | boolean | nullable=NO
+    creado_por | integer | nullable=NO
+    creado_en | timestamp with time zone | nullable=NO
+  Tabla: sesion
+    id_sesion | uuid | nullable=NO
+    id_usuario | integer | nullable=NO
+    expira_en | timestamp with time zone | nullable=NO
+    revocada | boolean | nullable=NO
+    creada_en | timestamp with time zone | nullable=NO
+    ultima_actividad | timestamp with time zone | nullable=NO
+  (la columna hash_token existe en ambas tablas pero se excluyó a propósito de este listado)
+
+--- (c1) Usuarios con MFA habilitado (sin mostrar mfa_secreto) ---
+Comando: SELECT id_usuario, id_rol, mfa_habilitado FROM usuario WHERE mfa_habilitado = true ORDER BY id_usuario;
+Total con MFA habilitado: 0
+
+--- (c2) Usuarios con intentos fallidos > 0 o bloqueados ---
+Comando: SELECT id_usuario, id_rol, intentos_fallidos, bloqueado_hasta FROM usuario WHERE intentos_fallidos > 0 OR bloqueado_hasta IS NOT NULL ORDER BY id_usuario;
+Total con intentos_fallidos > 0 o bloqueado_hasta definido: 0
+
+--- (d) Trabajos de prueba residuales (se espera 0 filas) ---
+Comando: SELECT codigo FROM trabajo WHERE codigo LIKE 'KT-PRUEBA%';
+Filas encontradas: 0 (esperado: 0)

@@ -1,0 +1,17 @@
+[
+  {
+    "paso": "marcela_terminado_sin_formulario",
+    "estadoVisibleEnPagina": true,
+    "tieneFormularioMaterial": false,
+    "hora": "2026-11-24T02:44:18.854Z"
+  },
+  {
+    "paso": "koto_intenta_registrar_material",
+    "kotoVeFormularioEnUI": false,
+    "status": 403,
+    "cuerpo": {
+      "error": "Solicitud no válida"
+    },
+    "hora": "2026-11-24T02:44:21.655Z"
+  }
+]

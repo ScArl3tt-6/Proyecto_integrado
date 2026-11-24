@@ -1,0 +1,34 @@
+﻿=== Punto 6 (e), parte 2: puertos 5432/27027 y servicio postgresql-x64-16 ===
+Fecha y hora de ejecucion: 2026-11-24T00:07:22-03:00
+
+Comando: netstat -ano | findstr ":5432 :27027"
+  TCP    0.0.0.0:5432           0.0.0.0:0              LISTENING       6972
+  TCP    127.0.0.1:5432         127.0.0.1:20948        ESTABLISHED     6972
+  TCP    127.0.0.1:5432         127.0.0.1:20951        ESTABLISHED     6972
+  TCP    127.0.0.1:5432         127.0.0.1:43373        ESTABLISHED     6972
+  TCP    127.0.0.1:5432         127.0.0.1:43398        ESTABLISHED     6972
+  TCP    127.0.0.1:8675         127.0.0.1:27027        ESTABLISHED     23764
+  TCP    127.0.0.1:12570        127.0.0.1:27027        TIME_WAIT       0
+  TCP    127.0.0.1:12571        127.0.0.1:27027        TIME_WAIT       0
+  TCP    127.0.0.1:20099        127.0.0.1:27027        ESTABLISHED     23764
+  TCP    127.0.0.1:20100        127.0.0.1:27027        ESTABLISHED     23764
+  TCP    127.0.0.1:20948        127.0.0.1:5432         ESTABLISHED     11356
+  TCP    127.0.0.1:20951        127.0.0.1:5432         ESTABLISHED     11356
+  TCP    127.0.0.1:27027        0.0.0.0:0              LISTENING       26976
+  TCP    127.0.0.1:27027        127.0.0.1:8675         ESTABLISHED     26976
+  TCP    127.0.0.1:27027        127.0.0.1:20099        ESTABLISHED     26976
+  TCP    127.0.0.1:27027        127.0.0.1:20100        ESTABLISHED     26976
+  TCP    127.0.0.1:27027        127.0.0.1:34349        ESTABLISHED     26976
+  TCP    127.0.0.1:27027        127.0.0.1:49864        ESTABLISHED     26976
+  TCP    127.0.0.1:27027        127.0.0.1:54546        ESTABLISHED     26976
+  TCP    127.0.0.1:27027        127.0.0.1:54547        ESTABLISHED     26976
+  TCP    127.0.0.1:34349        127.0.0.1:27027        ESTABLISHED     30608
+  TCP    127.0.0.1:43373        127.0.0.1:5432         ESTABLISHED     11356
+  TCP    127.0.0.1:43398        127.0.0.1:5432         ESTABLISHED     11356
+  TCP    127.0.0.1:49864        127.0.0.1:27027        ESTABLISHED     30608
+  TCP    127.0.0.1:54546        127.0.0.1:27027        ESTABLISHED     23764
+  TCP    127.0.0.1:54547        127.0.0.1:27027        ESTABLISHED     23764
+  TCP    [::]:5432              [::]:0                 LISTENING       6972
+
+Comando: Get-Service -Name postgresql-x64-16
+Resultado: Name=postgresql-x64-16 Status=Running StartType=Automatic

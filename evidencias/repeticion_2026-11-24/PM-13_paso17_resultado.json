@@ -1,0 +1,30 @@
+[
+  {
+    "paso": "activar_iniciar",
+    "secretoCapturado": true,
+    "hora": "2026-11-24T02:41:09.527Z"
+  },
+  {
+    "paso": "activar_confirmar",
+    "quedoActiva": true,
+    "hora": "2026-11-24T02:41:10.581Z"
+  },
+  {
+    "paso": "desactivar_clave_incorrecta",
+    "muestraErrorClave": true,
+    "siguMarcandoActiva": false,
+    "sesionSigueAbierta": true,
+    "url": "http://localhost:3100/#/mi-cuenta",
+    "hora": "2026-11-24T02:41:12.167Z"
+  },
+  {
+    "paso": "confirmacion_sesion_api",
+    "estadoSesion": 200,
+    "hora": "2026-11-24T02:41:12.206Z"
+  },
+  {
+    "paso": "desactivar_clave_correcta",
+    "quedoDesactivada": true,
+    "hora": "2026-11-24T02:41:13.258Z"
+  }
+]

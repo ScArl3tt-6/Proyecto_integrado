@@ -1,0 +1,8 @@
+=== Punto 6 (e), parte 1: versiones de PostgreSQL y MongoDB (base REAL, rol sst_app) ===
+Fecha y hora de ejecución: 2026-11-24T03:07:11.050Z
+
+Comando: SELECT version();  (PostgreSQL, vía pg con SST_PG_URL, rol sst_app)
+Resultado: PostgreSQL 16.14, compiled by Visual C++ build 1944, 64-bit
+
+Comando: db.runCommand({ buildInfo: 1 })  (MongoDB, vía mongodb con SST_MONGO_URI, rol sst_app)
+Resultado: version=8.3.2

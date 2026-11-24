@@ -1,0 +1,24 @@
+{
+  "nota": "El primer intento de 'comentario' y 'especificaciones' dio muestraError=false por una espera insuficiente del script de prueba (no del código verificado): un chequeo manual inmediato, con más tiempo de espera, confirmó que el error SÍ aparece. El reintento completo (intento 2) lo confirma para los dos campos. 'motivo_detener' del intento 1 no se completó (quedó un diálogo de un paso anterior abierto, bloqueando el clic siguiente); se repitió con una espera de más y un cierre explícito del diálogo anterior. Se deja el detalle de ambos intentos, sin ocultar el primero.",
+  "resultado_final": {
+    "descripcion": { "muestraError": true, "siguioEnFormulario": true },
+    "comentario": { "muestraError": true },
+    "especificaciones": { "muestraError": true },
+    "motivo_rechazar": { "muestraError": true },
+    "motivo_detener": { "muestraError": true },
+    "nombre": { "muestraError": true }
+  },
+  "intento_1": [
+    { "campo": "descripcion", "campoEsperado": "descripcion", "siguioEnFormulario": true, "muestraError": true, "hora": "2026-11-24T02:28:40.908Z" },
+    { "campo": "comentario", "muestraError": false, "hora": "2026-11-24T02:28:45.777Z", "nota": "falso negativo del script de prueba (espera insuficiente), ver intento 2" },
+    { "campo": "especificaciones", "muestraError": false, "hora": "2026-11-24T02:28:46.606Z", "nota": "falso negativo del script de prueba (espera insuficiente), ver intento 2" },
+    { "campo": "motivo_rechazar", "muestraError": true, "hora": "2026-11-24T02:28:50.592Z" },
+    { "campo": "motivo_detener", "resultado": "no se completó: un diálogo del paso anterior seguía abierto y bloqueó el clic en \"Detener trabajo\"", "error": "page.click: Timeout 30000ms exceeded (dialog[open] intercepts pointer events)", "hora": "2026-11-24T02:29:21.327Z" }
+  ],
+  "intento_2": [
+    { "campo": "comentario", "muestraError": true, "hora": "2026-11-24T02:31:22.572Z" },
+    { "campo": "especificaciones", "muestraError": true, "hora": "2026-11-24T02:31:26.445Z" },
+    { "campo": "motivo_detener", "muestraError": true, "hora": "2026-11-24T02:31:30.589Z" },
+    { "campo": "nombre", "muestraError": true, "hora": "2026-11-24T02:31:34.156Z" }
+  ]
+}

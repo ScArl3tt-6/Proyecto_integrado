@@ -1,0 +1,30 @@
+[
+  {
+    "paso": "ancho_344px",
+    "ancho": 344,
+    "documentElement": {
+      "scrollWidth": 344,
+      "clientWidth": 344
+    },
+    "body": {
+      "scrollWidth": 344,
+      "clientWidth": 344
+    },
+    "hayScrollHorizontal": false,
+    "hora": "2026-11-24T02:56:49.278Z"
+  },
+  {
+    "paso": "ancho_390px",
+    "ancho": 390,
+    "documentElement": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "body": {
+      "scrollWidth": 390,
+      "clientWidth": 390
+    },
+    "hayScrollHorizontal": false,
+    "hora": "2026-11-24T02:56:52.059Z"
+  }
+]
