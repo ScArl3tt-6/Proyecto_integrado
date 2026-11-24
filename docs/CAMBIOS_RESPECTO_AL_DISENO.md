@@ -368,3 +368,66 @@ solo para subir el número (mismo criterio que la sección 7 de la Fase 0):
   porque aquí `git` sí está disponible. Forzarla exigiría simular que `execSync` falla, lo que
   terminaría probando el simulador en vez del código real (mismo motivo por el que la Fase 0 dejó
   sin forzar el `catch` del `ROLLBACK` fallido en `postgres.js`). Queda como limitación conocida.
+
+## Fase 2 — Hallazgos del Informe 3 y pruebas manuales (21-11-2026)
+
+### 1. El secreto TOTP (verificación en dos pasos) pasa de guardarse en claro a cifrarse en reposo
+
+- **Qué decía el diseño original:** `usuario.mfa_secreto` se guardaba tal cual (texto base32, sin
+  cifrar), con el mismo argumento que el resto de columnas sensibles de esa tabla: la protección
+  era el acceso a la base, no el dato en sí (ver Fase 1, sección 1).
+- **Qué cambió y por qué:** una revisión manual (Informe 3) señaló que ese argumento no alcanza
+  para un secreto que, a diferencia de la contraseña (guardada con argon2, un hash que no se puede
+  revertir), SÍ tiene que poder recuperarse en claro para calcular el código de verificación cada
+  vez — es decir, nunca pudo guardarse como hash. Quien tuviera una copia de la base (respaldo,
+  fuga, acceso directo a PostgreSQL) podía generar códigos válidos para cualquier cuenta con MFA
+  activo, sin necesitar su contraseña.
+- **Diseño de la corrección:** cifrado autenticado AES-256-GCM (`src/dominio/cifradoMfa.js`: un
+  dato alterado falla al descifrar, no se descifra mal en silencio), con una clave que vive FUERA
+  de la base (`SST_MFA_CLAVE`, variable de entorno — nunca en `.env.example` ni en el
+  repositorio), inyectada vía `entorno.claveMfa` igual que `entorno.secretoJwt`: ningún módulo de
+  dominio lee `process.env` directamente, para mantener un solo punto de verdad sobre de dónde
+  sale cada secreto (`src/config/entorno.js`).
+- **Impacto en el esquema:** `usuario.mfa_secreto` pasa de `VARCHAR(64)` a `VARCHAR(255)` (un
+  secreto cifrado — IV + etiqueta de autenticación + texto cifrado, en base64 — ocupa más que el
+  secreto en claro).
+- **Migración para una base que ya existía:** `npm run db:cifrar-mfa` — agranda la columna, genera
+  `SST_MFA_CLAVE` en `.env` si todavía no existe, y cifra cualquier secreto que siga en claro
+  (detectado por su propio formato: un secreto TOTP en claro es siempre base32 de 32 caracteres;
+  uno ya cifrado es base64 de otro largo — nunca se confunden, así que la migración es idempotente).
+  Debe correrse **antes** de reiniciar el servidor si la base ya tiene alguna cuenta con MFA
+  activado (o una activación sin confirmar), o esa cuenta queda sin poder iniciar sesión con MFA
+  hasta que se corra.
+- **Verificación:** la suite de MFA ya existente (activar, confirmar, iniciar sesión, desactivar)
+  sigue pasando completa con el secreto cifrado en el camino, de punta a punta. Verificado además
+  con un navegador real contra una copia de la base real: se activó una cuenta de verdad, se
+  confirmó con un código TOTP real, se inició sesión con un código real, y se comprobó que el
+  valor guardado en la base nunca estuvo en claro. Detalle en `evidencias/defectos.md`, DEF-53.
+
+### 2. Los campos de texto libre rechazan "<" y ">" en el servidor (antes solo se guardaban como texto seguro)
+
+- **Qué decía el diseño original / postura anterior:** descripción, comentario, motivo (de
+  rechazo o de detención) y especificaciones de una propuesta aceptaban cualquier texto, incluidas
+  etiquetas HTML; una prueba (CP-25) comprobaba a propósito que un comentario con HTML se guardaba
+  tal cual, como texto plano — correcto en esta aplicación porque el navegador nunca usa
+  `innerHTML` (todo texto se inserta con `document.createTextNode`, ver `web/js/ui.js`), así que
+  ese HTML nunca se ejecuta al mostrarlo.
+- **Qué cambió y por qué:** el Informe 3 encontró un `<script>alert(1)</script>` guardado de
+  verdad en la descripción de un trabajo real (KT-2026-0011) y pidió una validación más estricta:
+  rechazar "<" y ">" en el servidor, en el borde, en vez de confiar solo en cómo se pinta después
+  (nada garantiza que ese texto no termine en otro lugar — un PDF, un correo, otra integración — y
+  es, de todas formas, el control que pidió quien evalúa).
+- **Diseño de la corrección:** un único punto de verdad (`src/dominio/textoSeguro.js`, regex
+  `/^[^<>]*$/`), aplicado en los esquemas de validación de `descripcion`, `motivo` (dos rutas:
+  detener trabajo y rechazar diseño), `comentario`, cada valor de `especificaciones`, y `nombre` de
+  usuario — con un error específico por campo, nunca un 201 silencioso. Mismo control, además, en
+  el navegador, para que el error aparezca junto al campo antes de enviar.
+- **Cambio de postura, documentado, no solo de código:** CP-25 se reescribió para reflejar la
+  nueva política (antes comprobaba que se guardaba; ahora comprueba que se rechaza).
+- **Dato ya guardado, sin tocar:** `KT-2026-0011` sigue con el texto original en su descripción —
+  es un dato real y corregirlo es una acción irreversible que se deja para una orden explícita
+  aparte; se confirmó (consulta de solo lectura) que ningún otro campo de ningún otro trabajo,
+  usuario, propuesta o evento de bitácora tiene "<" ni ">".
+- **Verificación:** prueba automática por cada uno de los cinco campos (incluidas las dos rutas de
+  "motivo"), y con un navegador real contra una copia de la base real. Detalle en
+  `evidencias/defectos.md`, DEF-50.

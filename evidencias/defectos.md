@@ -1520,3 +1520,211 @@ completa para el informe (sección de validación de resultados).
   Diseño y Vendedor; 0 errores de consola.
 - **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
   real.
+
+## DEF-50 — El servidor aceptaba etiquetas HTML en cualquier campo de texto libre (XSS almacenado)
+
+- **Encontrado en:** Informe 3 / pruebas manuales (21-11-2026), HM-01 (hallazgo de alta severidad,
+  exigido por el docente). Un `<script>alert(1)</script>` quedó guardado de verdad en la
+  descripción de KT-2026-0011, en la base real.
+- **Severidad:** Alta.
+- **Causa confirmada:** ninguno de los campos de texto libre (descripción, comentario, motivo de
+  rechazo/detención, nombre de usuario, especificaciones de una propuesta) rechazaba "<" ni ">".
+  La aplicación nunca usa `innerHTML` (todo texto se inserta con `document.createTextNode`, ver
+  `web/js/ui.js`), así que ese "<script>" nunca se ejecuta al verlo en esta app — pero el servidor
+  debe rechazar la entrada en el borde, no confiar solo en cómo se pinta después: nada garantiza
+  que ese texto no termine en otro lugar (un PDF, un correo, otra integración), y es, de todas
+  formas, el control que pidió el docente.
+- **Corrección:** un único punto de verdad (`src/dominio/textoSeguro.js`, regex `/^[^<>]*$/`)
+  aplicado a los cinco campos que señaló el hallazgo, en sus esquemas de validación del servidor
+  (`rutasTrabajos.js`: descripción, motivo de detener; `rutasDisenos.js`: comentario, motivo de
+  rechazo, cada valor de especificaciones; `rutasUsuarios.js`: nombre), con un error específico por
+  campo (`campos: ["descripcion"]`, etc., nunca un 201 silencioso). Mismo control, además, en el
+  navegador: el diálogo de motivo compartido (`abrirDialogoMotivo` en `ui.js`, usado por rechazar
+  diseño y detener trabajo), "Nueva solicitud", "Enviar propuesta" y "Nuevo usuario", para que el
+  error aparezca junto al campo antes de enviar, no solo como un 400 después.
+- **Cambio de política, no solo de código:** una prueba anterior (CP-25) comprobaba a propósito que
+  un comentario con HTML se guardaba tal cual, como texto seguro — esa era la postura correcta
+  antes de este hallazgo. El docente pidió ahora rechazar esos caracteres en el borde; CP-25 se
+  reescribió para reflejar la nueva política (ya no se guarda, se rechaza con 400).
+- **Dato ya guardado, sin tocar:** `KT-2026-0011` sigue con `<script>alert(1)</script>` en su
+  descripción, en la base real. Revisado con una consulta de solo lectura (ningún otro campo de
+  ningún trabajo, usuario, propuesta o evento de bitácora tiene "<" ni ">"). No se modificó ni se
+  borró: es un dato real, y corregirlo es una acción irreversible que se deja para una orden
+  explícita aparte.
+- **Nueva ejecución:** nueva prueba automática (`tests/seguridad/seguridad.test.js`, CP-25
+  reescrita + una prueba nueva) que envía `<script>alert(1)</script>` a cada uno de los cinco
+  campos, en sus dos rutas para "motivo" (detener trabajo y rechazar diseño), y confirma 400 con el
+  nombre de campo correcto en cada caso. 98/98 pruebas en verde en la suite completa. Verificado
+  además con un navegador real de verdad (Playwright/Chromium) contra una copia de la base real:
+  "Nueva solicitud" muestra el error junto al campo "Descripción", sin crear nada ni navegar fuera
+  del formulario.
+- **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
+  real; el dato ya guardado en KT-2026-0011 queda reportado, sin tocar (ver arriba).
+
+## DEF-51 — Se podían registrar materiales en un trabajo ya TERMINADO, y faltaba una prueba automática del 403 a Administración
+
+- **Encontrado en:** Informe 3 / pruebas manuales (21-11-2026), HM-02.
+- **Severidad:** Media (no rompía datos, pero permitía una acción sin sentido de negocio — agregar
+  materiales a un trabajo que ya se entregó — a quien tuviera el permiso).
+- **Causa confirmada:** ni el formulario (`detalleTrabajo.js`) ni el servidor
+  (`servicioTrabajos.registrarMaterial`) comprobaban el estado del trabajo: solo el permiso
+  `MATERIAL_REGISTRAR` decidía si se veía/aceptaba, nunca si el trabajo seguía teniendo sentido
+  productivo. Por separado, el 403 de Administración (que sí tiene `MATERIAL_VER` pero no
+  `MATERIAL_REGISTRAR`, y ya funcionaba bien) no tenía una prueba automática que lo fijara.
+- **Corrección:** `registrarMaterial` rechaza con 409 si `trabajo.estado === 'TERMINADO'`; el
+  formulario deja de mostrarse en ese caso (antes solo dependía del permiso). Se agregó la
+  verificación de Administración a la prueba existente.
+- **Nueva ejecución:** dos pruebas automáticas nuevas (`tests/integracion/materiales.test.js`):
+  Administración recibe 403 al intentar registrar un material; un trabajo llevado de punta a punta
+  hasta TERMINADO recibe 409 al intentarlo. 98/98 pruebas en verde en la suite completa. Verificado
+  con un navegador real de verdad (Playwright/Chromium) contra una copia de la base real, sobre
+  KT-2026-0006 (terminado): la sección "Materiales" se ve, pero ya no aparece el formulario
+  "Registrar material" para Producción.
+- **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
+  real.
+
+## DEF-52 — Desactivar la verificación en dos pasos con la contraseña incorrecta cerraba la sesión en vez de mostrar el error en el formulario
+
+- **Encontrado en:** Informe 3 / pruebas manuales (21-11-2026), HM-03.
+- **Severidad:** Media (la pantalla ya sabía mostrar el error correcto — "La contraseña actual no
+  es correcta" — pero la persona nunca llegaba a verlo: la sesión se cerraba antes).
+- **Causa confirmada:** `web/js/api.js` ya tenía, desde antes, una lista exacta para este problema
+  (`RUTAS_SIN_RENOVACION`, "rutas donde un 401 es una respuesta de negocio... no una sesión
+  expirada"), y ya incluía el caso gemelo `/auth/cambiar-contrasena` — pero a `/auth/mfa/desactivar`
+  se le olvidó agregarla. Un 401 por contraseña incorrecta se trataba entonces como sesión inválida
+  y disparaba el cierre de sesión global, antes de que el `catch` de la pantalla (que ya hacía todo
+  bien) pudiera mostrar su mensaje.
+- **Corrección:** una línea: agregar `/auth/mfa/desactivar` a `RUTAS_SIN_RENOVACION`.
+- **Nueva ejecución:** verificado con un navegador real de verdad (Playwright/Chromium) contra una
+  copia de la base real, con una cuenta real con MFA activado: al escribir la contraseña actual
+  incorrecta y confirmar, la persona sigue en "Mi cuenta" (no se cerró la sesión) y aparece "La
+  contraseña actual no es correcta." junto al campo.
+- **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
+  real.
+
+## DEF-53 — El secreto TOTP (verificación en dos pasos) se guardaba en claro en la base de datos
+
+- **Encontrado en:** Informe 3 / pruebas manuales (21-11-2026), punto 4 (sin número HM).
+- **Severidad:** Alta (quien tuviera una copia de la base —respaldo, fuga, acceso directo a
+  PostgreSQL— podía generar códigos válidos para cualquier cuenta con MFA activo, sin necesitar su
+  contraseña).
+- **Corrección:** se cifra en reposo con AES-256-GCM (`src/dominio/cifradoMfa.js`, autenticado: un
+  dato alterado falla al descifrar, no se descifra mal en silencio) y una clave fuera de la base
+  (`SST_MFA_CLAVE`, variable de entorno — nunca en `.env.example` ni en el repositorio), siguiendo
+  el mismo patrón que `SST_JWT_SECRETO` (se inyecta vía `entorno.claveMfa`, no se lee
+  `process.env` dentro del módulo de dominio). La columna `usuario.mfa_secreto` pasa de
+  `VARCHAR(64)` a `VARCHAR(255)` (el valor cifrado ocupa más que el secreto en claro).
+- **Migración para la base real:** `npm run db:cifrar-mfa` — agranda la columna, genera
+  `SST_MFA_CLAVE` en `.env` si todavía no existe, y cifra cualquier secreto que siga en claro
+  (detectado por su propio formato: un secreto TOTP en claro es siempre base32 de 32 caracteres;
+  uno ya cifrado es base64 de otro largo — nunca se confunden, así que la migración es idempotente,
+  se puede correr de nuevo sin riesgo). **Importante, antes de reiniciar el servidor real con este
+  cambio:** si la base real ya tiene alguna cuenta con MFA activado (se revisó: ninguna lo tiene
+  activado todavía, aunque Producción tiene una activación a medio terminar, sin confirmar — ver
+  más abajo), hay que correr esta migración ANTES del reinicio, o esa cuenta se queda sin poder
+  volver a iniciar sesión con MFA hasta que se corra (el secreto en claro que ya tiene no lo puede
+  descifrar la clave nueva). `scripts/arrancar-demo.js` genera `SST_MFA_CLAVE` sola solo si no
+  existe, pero avisa explícitamente de este mismo riesgo en su propio mensaje.
+- **Dato real revisado (solo lectura):** ninguna cuenta de la base real tiene el MFA activado
+  (`mfa_habilitado = TRUE`) hoy. Producción (`marcela@kotoduo.test`) tiene un secreto generado sin
+  confirmar (una activación que se empezó y no se terminó) — ese es el único secreto en claro que
+  existe hoy en la base real, y la migración lo cifra igual que cualquier otro.
+- **Nueva ejecución:** 98/98 pruebas en verde en la suite completa (incluidas las pruebas de MFA ya
+  existentes, que ejercitan activar/confirmar/iniciar sesión con MFA de punta a punta, ahora con el
+  secreto cifrado en el camino). Verificado además con un navegador real de verdad
+  (Playwright/Chromium) contra una copia de la base real: se activó el MFA de una cuenta de
+  verdad, se inició sesión con un código real, y se confirmó que el secreto queda cifrado en la
+  base (no en claro) en todo momento.
+- **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
+  real; migración (`npm run db:cifrar-mfa`) lista para la base real, pendiente de que se ejecute
+  ahí (acción sobre la base real: se deja para que la ejecute la usuaria, no se tocó la base real
+  directamente).
+
+## DEF-54 — Un texto largo sin espacios (un código, una URL) producía scroll horizontal a 344/390px
+
+- **Encontrado en:** Informe 3 / pruebas manuales (21-11-2026), HM-04 ("Mis solicitudes").
+- **Severidad:** Baja (cosmético, pero real: con un texto así, la pantalla deja de usarse bien en
+  celular).
+- **Causa confirmada:** ni `.tarjeta-trabajo-descripcion` ni `.aviso` (las dos clases que pintan
+  texto libre que escribió una persona: descripción, motivo, comentario) tenían
+  `overflow-wrap: anywhere`, así que un texto sin espacios no se cortaba y empujaba el ancho de la
+  tarjeta más allá del viewport. Reproducido de verdad: una descripción de una sola palabra larga
+  ("PedidoEspecialParaClienteCorporativoConCodigoDeReferencia...") producía 1178px de ancho de
+  contenido dentro de un viewport de 344px.
+- **Corrección:** `overflow-wrap: anywhere` en ambas clases (`web/css/componentes.css`).
+- **Nueva ejecución:** verificado con un navegador real de verdad (Playwright/Chromium) a 344px: el
+  mismo texto de prueba que antes desbordaba (1178px de ancho) ahora queda contenido en los 344px
+  del viewport, envuelto en varias líneas.
+- **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
+  real.
+
+## DEF-55 — La ayuda del selector de orden era la misma frase fija, sin importar qué opción estuviera elegida
+
+- **Encontrado en:** Informe 3 / pruebas manuales (21-11-2026), HM-05.
+- **Severidad:** Baja.
+- **Causa confirmada:** `AYUDA_ORDEN` era un texto constante ("Entrega más próxima ordena...; las
+  otras dos, por fecha de creación"), igual sin importar cuál de las tres opciones estuviera
+  elegida en ese momento.
+- **Corrección:** `selectorOrden()` ahora cambia el texto de ayuda según la opción elegida
+  ("Ordenando por la fecha de entrega comprometida, la más próxima primero." / "...fecha de
+  creación, la más reciente primero." / "...la más antigua primero."), en las cuatro pantallas que
+  comparten el componente.
+- **Nueva ejecución:** verificado con un navegador real de verdad (Playwright/Chromium) contra una
+  copia de la base real: el texto cambia de inmediato al elegir cada opción, en las cuatro
+  pantallas.
+- **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
+  real.
+
+## DEF-56 — El filtro activo de Novedades se quedaba marcado en "Todas" sin importar cuál se eligiera de verdad
+
+- **Encontrado en:** Informe 3 / pruebas manuales (21-11-2026), HM-06.
+- **Severidad:** Media (la lista SÍ filtraba bien; solo el botón resaltado no reflejaba la
+  realidad, lo que hacía parecer que el filtro no funcionaba).
+- **Causa confirmada:** el clic de un botón de filtro solo volvía a pintar la lista
+  (`pintarLista()`), nunca los propios botones (`pintarFiltros()`) — a diferencia de la bandeja de
+  Diseño, que sí hace ambas cosas en su clic. El botón "activo" (con el color sólido) se quedaba
+  fijo en el primero que se pintó ("Todas"), sin importar cuál se hubiera elegido después.
+- **Corrección:** el clic ahora llama a `pintarFiltros()` y a `pintarLista()`, igual que en la
+  bandeja de Diseño.
+- **Nueva ejecución:** verificado con un navegador real de verdad (Playwright/Chromium) contra una
+  copia de la base real, con capturas antes y después: tras elegir "No leídas", el botón resaltado
+  pasa a ser "No leídas" (antes se quedaba en "Todas").
+- **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
+  real.
+
+## DEF-57 — El motivo de atraso se veía como texto plano, con el mismo peso visual que cualquier otro dato
+
+- **Encontrado en:** Informe 3 / pruebas manuales (21-11-2026), HM-07 (el otro caso mencionado,
+  "aviso de materiales faltantes", ya estaba corregido desde una revisión anterior — ver más abajo).
+- **Severidad:** Baja.
+- **Causa confirmada:** "Debía estar listo el ... y todavía no termina." se pintaba como
+  `<p class="tarjeta-trabajo-meta">`, la misma clase (y el mismo gris) que "Bordado · 40 unidades" o
+  "Compromiso: ...", aunque ya hubiera un chip rojo "Atrasado" junto al código.
+- **Corrección:** se cambió a la misma caja destacada (`aviso('error', ...)`) que ya se usa para el
+  motivo de un rechazo o de materiales faltantes, en vez de texto suelto.
+- **Verificación del otro caso mencionado en HM-07:** "el aviso de materiales faltantes" ya se pinta,
+  desde una revisión anterior, como una caja destacada (`aviso('info', ...)`, fondo ámbar) en
+  `detalleTrabajo.js` — se confirmó con un navegador real de verdad (Playwright) que sigue
+  viéndose así; no se encontró ninguna regresión que corregir ahí.
+- **Nueva ejecución:** verificado con un navegador real de verdad (Playwright/Chromium) contra una
+  copia de la base real: el texto de atraso ahora se ve como una caja roja destacada, igual que el
+  motivo de un rechazo.
+- **Estado:** Corregido y verificado con navegador real (Playwright) contra una copia de la base
+  real.
+
+## Hallazgo de configuración (no es un defecto de código) — PM-24, segunda vuelta
+
+- **Encontrado al reverificar PM-24** con un `.env` real (no `.env.example`), como pidió la
+  usuaria: `SST_URL_BASE` **no está configurada en el `.env` real** — ninguna línea
+  `SST_URL_BASE=...` existe hoy ahí. Esto significa que, en este momento, cualquier enlace de
+  primer acceso o de restablecimiento que genere la base real apunta a `http://localhost:<puerto>`
+  (el valor por defecto), que no sirve para nadie que no esté físicamente en esa misma máquina.
+- **El código funciona correctamente:** verificado con un `.env` de prueba real (copiado del `.env`
+  real, agregándole `SST_URL_BASE=https://verificacion-pm24.ejemplo.test`, nunca escrito en el
+  `.env` real ni en `.env.example`) contra una copia de la base real: el enlace generado usó ese
+  dominio de prueba, no "localhost". El `.env.example` del repositorio queda exactamente igual que
+  antes (sin tocar).
+- **Pendiente de decisión de la usuaria:** agregar `SST_URL_BASE=<dirección real donde se accede a
+  la demostración>` al `.env` real, para que los enlaces generados sirvan de verdad a quien los
+  reciba. No se modificó el `.env` real (acción que le corresponde decidir a ella, con el valor
+  correcto para su caso).

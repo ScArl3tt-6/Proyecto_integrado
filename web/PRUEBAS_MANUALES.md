@@ -45,6 +45,14 @@ demostración). Usa las cuentas y los códigos de `.demo-credenciales.txt`, gene
 | PM-37 | "Mis actividades" (Operario) explica, cuando no hay nada, cuándo van a aparecer actividades | |
 | PM-38 | Una sola barra de filtros reutilizable, con los campos alineados (Panel general, Aprobaciones, Mis solicitudes, Bandeja de diseño) | |
 | PM-39 | Novedades: 6 filtros, agrupación por día, chip "Nueva", "Marcar todas como leídas" (manual, ya no automático) y "Cargar más" | |
+| PM-40 | El servidor rechaza "<"/">" en descripción, comentario, motivo (x2), nombre y especificaciones, con error por campo | |
+| PM-41 | No se registran materiales en un trabajo TERMINADO; Administración recibe 403 | |
+| PM-42 | Desactivar MFA con contraseña incorrecta muestra el error en el formulario, sin cerrar la sesión | |
+| PM-43 | El secreto TOTP se guarda cifrado (AES-256-GCM, clave fuera de la base), no en claro | |
+| PM-44 | Un texto largo sin espacios ya no produce scroll horizontal en Mis solicitudes (344/390px) | |
+| PM-45 | La ayuda de "Ordenar por" cambia según la opción elegida, en las cuatro pantallas | |
+| PM-46 | El filtro activo de Novedades queda marcado en el que de verdad se eligió | |
+| PM-47 | El motivo de atraso se ve en una caja roja destacada, igual que el aviso de materiales faltantes | |
 
 ## Pasos detallados
 
@@ -385,3 +393,71 @@ demostración). Usa las cuentas y los códigos de `.demo-credenciales.txt`, gene
 4. Si hay más de 20, presiona "Cargar más". **Esperado:** se agregan sin perder el filtro activo.
 
 **Confirmado, 20-11-2026:** verificado con navegador real de verdad (Playwright/Chromium, 1280 y 390px) contra una copia de la base real, para Diseño y Vendedor: agrupación por día, filtros, botón de marcar todas y el cambio de comportamiento (ya no se marca solo con abrir). 96/96 pruebas automáticas en verde, incluida una que detectó y permitió corregir un error real (`-infinity` mal comparado en MongoDB) introducido al mover el cálculo de "no leídas" al servidor.
+
+### PM-40 — El servidor rechaza "<"/">" en los campos de texto libre (HM-01, ver DEF-50)
+1. Como `jorge` (Vendedor), en «Nueva solicitud», escribe `<script>alert(1)</script>` en Descripción y envía. **Esperado:** aparece "No se permiten los caracteres "<" ni ">"." junto al campo; no se crea ninguna solicitud.
+2. Repite con el mismo texto en: el motivo al rechazar una propuesta de diseño, el motivo al detener un trabajo, el comentario al enviar una propuesta, cualquier campo de "Especificaciones" y el nombre al crear un usuario nuevo. **Esperado:** mismo rechazo, con el campo marcado, en los seis casos.
+3. Como Administración, revisa KT-2026-0011 (dato real, de antes de esta corrección). **Esperado (documentado, no es un defecto nuevo):** su descripción sigue mostrando el texto `<script>alert(1)</script>` tal cual, como texto plano — nunca se ejecuta (la app nunca usa `innerHTML`); queda pendiente de que la usuaria decida si quiere limpiarlo (acción irreversible sobre un dato real).
+
+**Confirmado, 21-11-2026:** verificado con prueba automática (`tests/seguridad/seguridad.test.js`) para los cinco campos y las dos rutas de "motivo", y con navegador real de verdad (Playwright/Chromium) contra una copia de la base real para "Nueva solicitud". 98/98 pruebas en verde.
+
+### PM-41 — No se pueden registrar materiales en un trabajo ya TERMINADO (HM-02, ver DEF-51)
+1. Como `marcela` (Producción), abre un trabajo TERMINADO (por ejemplo desde Panel general). **Esperado:** la sección "Materiales" se ve, pero ya NO aparece el formulario "Registrar material" debajo.
+2. Como `koto` (Administración), intenta registrar un material en cualquier trabajo (llamando directamente a la acción, ya que la pantalla no le muestra el formulario). **Esperado:** 403.
+
+**Confirmado, 21-11-2026:** verificado con dos pruebas automáticas nuevas (403 a Administración; 409 en un trabajo TERMINADO) y con navegador real de verdad (Playwright/Chromium) contra una copia de la base real sobre KT-2026-0006. 98/98 pruebas en verde.
+
+### PM-42 — Desactivar el MFA con la contraseña incorrecta muestra el error en el formulario, sin cerrar la sesión (HM-03, ver DEF-52)
+1. Con una cuenta que tenga la verificación en dos pasos activada, entra a «Mi cuenta» → "Desactivar verificación en dos pasos".
+2. Escribe una contraseña incorrecta a propósito y confirma. **Esperado:** sigues en «Mi cuenta» (la sesión NO se cierra) y aparece "La contraseña actual no es correcta." junto al campo.
+
+**Confirmado, 21-11-2026:** verificado con navegador real de verdad (Playwright/Chromium) contra una copia de la base real, con una cuenta real con MFA activado de punta a punta (activación + código TOTP real).
+
+### PM-43 — El secreto de la verificación en dos pasos se guarda cifrado, no en claro (punto 4, ver DEF-53)
+1. Como Administración o con acceso directo de solo lectura a la base, revisa `usuario.mfa_secreto` de una cuenta con MFA activado. **Esperado:** un valor que no es un secreto TOTP legible (base64 de un cifrado, no base32 de 32 caracteres).
+2. Confirma que activar, confirmar e iniciar sesión con MFA (código real desde una app autenticadora) siguen funcionando exactamente igual que antes, de punta a punta.
+
+**Confirmado, 21-11-2026:** verificado con navegador real de verdad (Playwright/Chromium) contra una copia de la base real: se activó una cuenta real, se confirmó con un código TOTP real, se inició sesión con un código real, y se comprobó que el valor guardado en la base nunca estuvo en claro. **Pendiente, antes de reiniciar el servidor real:** ejecutar `npm run db:cifrar-mfa` (agranda la columna, genera la clave y cifra cualquier secreto que siga en claro) — la base real no tiene hoy ninguna cuenta con MFA activado, pero Producción tiene una activación sin confirmar que de todas formas conviene cifrar.
+
+### PM-44 — Un texto largo sin espacios ya no produce scroll horizontal en "Mis solicitudes" (HM-04, ver DEF-54)
+1. Crea una solicitud con una descripción de una sola palabra muy larga (un código, una URL pegada). A 344px y 390px de ancho, revisa «Mis solicitudes». **Esperado:** el texto se envuelve en varias líneas, sin scroll horizontal de la página.
+
+**Confirmado, 21-11-2026:** verificado con navegador real de verdad (Playwright/Chromium) a 344px: el mismo texto que antes producía 1178px de ancho de contenido en un viewport de 344px ahora queda contenido, sin desborde.
+
+### PM-45 — La ayuda del selector de orden cambia según la opción elegida (HM-05, ver DEF-55)
+1. En cualquiera de las cuatro pantallas con "Ordenar por" (Mis solicitudes, Bandeja de diseño, Aprobaciones, Panel general), cambia entre las tres opciones. **Esperado:** el texto de ayuda debajo cambia cada vez, y dice cuál de las tres está aplicada en ese momento (no la misma frase fija de siempre).
+
+**Confirmado, 21-11-2026:** verificado con navegador real de verdad (Playwright/Chromium) contra una copia de la base real, en las cuatro pantallas.
+
+### PM-46 — El filtro activo de Novedades queda claramente marcado (HM-06, ver DEF-56)
+1. En «Novedades», elige cada uno de los seis filtros, uno por uno. **Esperado:** el botón resaltado (color sólido) es siempre el que se acaba de elegir, nunca se queda pegado en "Todas".
+
+**Confirmado, 21-11-2026:** verificado con navegador real de verdad (Playwright/Chromium) contra una copia de la base real, con capturas antes y después del arreglo: antes, "Todas" se quedaba resaltado aunque la lista sí filtrara bien; después, el botón resaltado sigue a la elección real.
+
+### PM-47 — El motivo de atraso se ve destacado, igual que el aviso de materiales faltantes (HM-07, ver DEF-57)
+1. En una tarjeta o detalle de un trabajo atrasado, revisa el texto "Debía estar listo el...". **Esperado:** se ve como una caja roja destacada, no como texto plano gris.
+2. En un trabajo en producción sin materiales registrados, revisa la sección "Materiales". **Esperado (ya corregido desde antes, reconfirmado):** caja ámbar destacada, no texto plano.
+
+**Confirmado, 21-11-2026:** verificado con navegador real de verdad (Playwright/Chromium) contra una copia de la base real.
+
+### PM-24, segunda vuelta — SST_URL_BASE con un `.env` real (no `.env.example`)
+1. En un `.env` real (nunca en `.env.example`), define `SST_URL_BASE` a un valor distinto de "localhost" y arranca el servidor con él. Genera un enlace de primer acceso o de restablecimiento. **Esperado:** el enlace usa ese valor, no "localhost".
+2. Revisa el `.env` real del proyecto. **Esperado (hallazgo, no un defecto de código):** hoy NO tiene `SST_URL_BASE` configurada — los enlaces reales generados hoy apuntan a "localhost". Pendiente de que la usuaria agregue la variable con la dirección real donde se accede a la demostración.
+
+**Confirmado, 21-11-2026:** verificado con un `.env` de prueba real (copiado del real, nunca el `.env.example`) contra una copia de la base real: el enlace generado usó el dominio de prueba configurado. El `.env.example` del repositorio no se tocó.
+
+### Confirmación contra la base real (no una copia), tras ejecutar `npm run db:cifrar-mfa` y reiniciar con `npm run demo` (23-11-2026)
+
+Ya con todo el código de PM-31 a PM-47 corriendo contra la base real (no una copia), se confirmó
+con peticiones de solo lectura (sin usar un dato de prueba inventado):
+
+- `SST_MFA_CLAVE` existe en el `.env` real, decodifica a 32 bytes en base64 (formato válido para
+  AES-256), y `usuario.mfa_secreto` ya está en formato cifrado (no en claro) para la única cuenta
+  que lo tenía (Producción, activación sin confirmar) — la migración ya se había ejecutado.
+- Inicio de sesión de Producción sigue funcionando (sin pedir MFA, porque esa activación nunca se
+  confirmó) — la migración no rompió el inicio de sesión.
+- `GET /api/trabajos` como Diseño ya incluye trabajos en `PENDIENTE_APROBACION` y en
+  `EN_PRODUCCION` (filtro "Aprobados"), confirmando que el servidor real quedó con el código de la
+  segunda vuelta del punto 2, no una versión anterior en memoria.
+
+No se registró ningún dato de prueba en la base real para esta confirmación.
