@@ -25,6 +25,18 @@ paso, la contraseña del superusuario `postgres` no se vuelve a pedir. Detalle c
 Para iniciar la API sin datos de ejemplo: completa `SST_JWT_SECRETO` en `.env` (32 caracteres o
 más) y ejecuta `npm run inicio`.
 
+### Si tu base ya existía antes del cifrado del secreto MFA (21-11-2026)
+
+`npm run db:cifrar-mfa` cifra en reposo el secreto de la verificación en dos pasos (antes se
+guardaba en claro) y genera `SST_MFA_CLAVE` en `.env` si todavía no existe. **Ejecútalo antes de
+reiniciar el servidor** si tu base ya tenía alguna cuenta con MFA activado (o con una activación
+sin confirmar): el servidor, con el código nuevo, siempre intenta descifrar ese campo, así que una
+base sin migrar deja a esas cuentas sin poder volver a iniciar sesión con MFA hasta que se corra
+esta migración. Guarda `SST_MFA_CLAVE` en un lugar privado (un gestor de contraseñas, no el
+repositorio ni ningún chat): si se pierde, los secretos ya cifrados no se pueden recuperar, y no
+hay forma de que el servidor use una clave distinta a la que cifró cada secreto. Detalle completo
+en `evidencias/defectos.md` (DEF-53) y `docs/CAMBIOS_RESPECTO_AL_DISENO.md`.
+
 ## Comandos
 
 ```
