@@ -23,10 +23,12 @@ CREATE TABLE usuario (
   id_area           SMALLINT REFERENCES area(id_area) ON UPDATE CASCADE ON DELETE RESTRICT,
   activo            BOOLEAN NOT NULL DEFAULT TRUE,
   mfa_habilitado    BOOLEAN NOT NULL DEFAULT FALSE,
-  -- Secreto TOTP (RFC 6238), en claro: hay que poder volver a calcular el código, no solo
-  -- comparar un hash (a diferencia de la contraseña). La protección es el acceso a la base, igual
-  -- que para el resto de columnas sensibles de esta tabla. Ver Funcionalidad 5.
-  mfa_secreto       VARCHAR(64),
+  -- Secreto TOTP (RFC 6238), cifrado con AES-256-GCM (src/dominio/cifradoMfa.js) con una clave
+  -- fuera de la base (SST_MFA_CLAVE): hay que poder volver a calcular el código, no solo comparar
+  -- un hash (a diferencia de la contraseña), así que se cifra en vez de solo confiar en el acceso a
+  -- la base. Ver Funcionalidad 5 y HM (Informe 3, 21-11-2026). VARCHAR(255): iv + etiqueta +
+  -- secreto cifrado, codificados en base64, ocupan más que el secreto en claro (64 bastaba antes).
+  mfa_secreto       VARCHAR(255),
   -- Último paso de 30 segundos ya usado para iniciar sesión o activar el MFA: evita reutilizar el
   -- mismo código dos veces (p. ej. si alguien lo interceptó) dentro de su propia ventana de validez.
   mfa_ultimo_paso   BIGINT,

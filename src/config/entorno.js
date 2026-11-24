@@ -17,6 +17,9 @@ function cargarEntorno() {
     puerto,
     produccion: process.env.NODE_ENV === 'production',
     secretoJwt,
+    // HM (Informe 3, 21-11-2026): clave para cifrar/descifrar el secreto TOTP en reposo (ver
+    // src/dominio/cifradoMfa.js), fuera de la base, igual que secretoJwt.
+    claveMfa: requerida('SST_MFA_CLAVE'),
     // Para enlaces que se entregan a otra persona (primer acceso, restablecimiento): dónde vive de
     // verdad la aplicación para quien lo recibe, no de dónde Administración mira la pantalla al
     // generarlo (localhost en desarrollo nunca sirve para nadie más). Punto 7 de la revisión del

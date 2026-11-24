@@ -6,6 +6,7 @@ const { generateSecret, verify: verificarCodigoMfaOtplib } = require('otplib');
 const QRCode = require('qrcode');
 const { validarContrasena } = require('../../dominio/politicaContrasena');
 const { ErrorNegocio } = require('../../dominio/errores');
+const { crearCifradoMfa } = require('../../dominio/cifradoMfa');
 
 const OPCIONES_ARGON2 = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
 const EMISOR_MFA = 'SST Kotoduo';
@@ -46,6 +47,7 @@ function verificarCodigoMfa({ secret, token, afterTimeStep }) {
 function crearServicioAutenticacion({ pg, entorno, bitacora }) {
   // Hash simulado para igualar tiempos cuando el correo no existe (evita enumeración de usuarios)
   const hashSimulado = argon2.hash(crypto.randomBytes(16).toString('hex'), OPCIONES_ARGON2);
+  const { cifrarSecretoMfa, descifrarSecretoMfa } = crearCifradoMfa(entorno.claveMfa);
 
   async function hashContrasena(contrasena) {
     return argon2.hash(contrasena, OPCIONES_ARGON2);
@@ -145,7 +147,7 @@ function crearServicioAutenticacion({ pg, entorno, bitacora }) {
     // afterTimeStep delega en la propia librería el anti-reuso (rechaza un paso ya consumido),
     // en vez de comparar el conteo a mano después de verificar.
     const resultado = await verificarCodigoMfa({
-      secret: usuario.mfa_secreto, token: codigo,
+      secret: descifrarSecretoMfa(usuario.mfa_secreto), token: codigo,
       afterTimeStep: usuario.mfa_ultimo_paso === null ? undefined : Number(usuario.mfa_ultimo_paso),
     });
     if (!resultado.valid) {
@@ -180,10 +182,10 @@ function crearServicioAutenticacion({ pg, entorno, bitacora }) {
 
     // Si ya había una activación en curso (recargó la página, o volvió a "Mi cuenta" sin terminar),
     // se reutiliza el mismo secreto: generar uno nuevo invalidaría en silencio el QR que la persona
-    // ya pudo haber escaneado con su aplicación.
-    const secreto = u.mfa_secreto || await generateSecret();
+    // ya pudo haber escaneado con su aplicación. "u.mfa_secreto" ya viene cifrado desde la base.
+    const secreto = u.mfa_secreto ? descifrarSecretoMfa(u.mfa_secreto) : await generateSecret();
     if (!u.mfa_secreto) {
-      await pg.query('UPDATE usuario SET mfa_secreto = $1, mfa_ultimo_paso = NULL WHERE id_usuario = $2', [secreto, usuarioSesion.id]);
+      await pg.query('UPDATE usuario SET mfa_secreto = $1, mfa_ultimo_paso = NULL WHERE id_usuario = $2', [cifrarSecretoMfa(secreto), usuarioSesion.id]);
     }
     const otpauth = construirOtpauthUri({ issuer: EMISOR_MFA, label: u.correo, secreto });
     const qr = await QRCode.toDataURL(otpauth, { width: 220 });
@@ -206,7 +208,7 @@ function crearServicioAutenticacion({ pg, entorno, bitacora }) {
       throw new ErrorNegocio('No hay ninguna activación en curso. Vuelve a empezar desde "Mi cuenta".', 409);
     }
     const resultado = await verificarCodigoMfa({
-      secret: u.mfa_secreto, token: codigo,
+      secret: descifrarSecretoMfa(u.mfa_secreto), token: codigo,
       afterTimeStep: u.mfa_ultimo_paso === null ? undefined : Number(u.mfa_ultimo_paso),
     });
     if (!resultado.valid) {

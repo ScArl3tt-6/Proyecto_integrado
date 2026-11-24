@@ -19,6 +19,21 @@ function asegurarSecretoJwt() {
   console.log('Se agregó SST_JWT_SECRETO a .env (no se sube al repositorio).');
 }
 
+// HM (Informe 3, 21-11-2026): clave para cifrar/descifrar el secreto MFA en reposo. IMPORTANTE en
+// una base que YA tiene cuentas con MFA activado desde antes de este cambio: esa clave debe
+// generarse con "npm run db:cifrar-mfa" (que además cifra los secretos existentes), no aquí; si
+// arrancar-demo la generara sola, esas cuentas quedarían con un secreto en claro que la nueva clave
+// no sabe descifrar, y no podrían volver a iniciar sesión con MFA hasta correr esa migración.
+function asegurarClaveMfaSoloSiEsNueva() {
+  if (process.env.SST_MFA_CLAVE) return;
+  const rutaEnv = path.join(__dirname, '..', '.env');
+  const lineasPrevias = fs.existsSync(rutaEnv) ? fs.readFileSync(rutaEnv, 'utf8').split('\n').filter((l) => l.trim()) : [];
+  const clave = crypto.randomBytes(32).toString('base64');
+  fs.writeFileSync(rutaEnv, [...lineasPrevias, `SST_MFA_CLAVE=${clave}`, ''].join('\n'), 'utf8');
+  process.env.SST_MFA_CLAVE = clave;
+  console.log('Se agregó SST_MFA_CLAVE a .env (no se sube al repositorio). Si esta base ya tenía cuentas con MFA activado, corre "npm run db:cifrar-mfa" para que sigan pudiendo iniciar sesión.');
+}
+
 function requerirPreparacion() {
   const faltan = ['SST_PG_URL', 'SST_MONGO_URI'].filter((variable) => !process.env[variable]);
   if (!faltan.length) return;
@@ -30,6 +45,7 @@ function requerirPreparacion() {
 
 async function principal() {
   asegurarSecretoJwt();
+  asegurarClaveMfaSoloSiEsNueva();
   cargarEnv();
   requerirPreparacion();
   console.log(`Abre http://localhost:${process.env.SST_PUERTO || 3000} en el navegador.`);
