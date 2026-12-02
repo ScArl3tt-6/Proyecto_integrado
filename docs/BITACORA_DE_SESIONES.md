@@ -133,3 +133,19 @@ No se borran entradas anteriores aunque algo se corrija después.
     alguna integrante distinta de quien programó debe revisar la solicitud de incorporación.
   - Seguir con la Fase 1 (completar la funcionalidad: materiales, archivos de diseño reales, MFA,
     restablecimiento de contraseña, cierre por inactividad) cuando el equipo decida continuar.
+
+## Sesión del 02-12-2026 — Respaldo, restauración y plan de mantención
+
+- **Integrantes participantes:** Catalina Quezada, Génesis Quezada y Malia Cabrera (según lo indicado en la instrucción de la sesión).
+- **Objetivo:** dejar `npm run respaldo` y `npm run respaldo:probar` funcionando, documentar el plan de mantención y dejar documentado el arranque de MongoDB al iniciar sesión.
+- **Qué se hizo:**
+  - Scripts en `scripts/respaldo/` (pg_dump/pg_restore y mongodump/mongorestore; sin alternativas). Se instaló MongoDB Database Tools con winget.
+  - Se ejecutaron de verdad: respaldo de 68 008 bytes (PostgreSQL) y 5 476 918 bytes (MongoDB) en 0,7 s; restauración en bases temporales en 1 382 ms, con coincidencia total y las bases temporales borradas. Evidencia en `evidencias/respaldo_2026-12-02/`.
+  - Dos fallos reales quedaron registrados (no borrados): `pg_restore` 18 contra servidor 16 y la pérdida silenciosa de 5 propuestas de MongoDB anteriores a GridFS al restaurar (DEF-58).
+  - `docs/PLAN_DE_MANTENCION.md` (tareas 1 y 7 y los indicadores de respaldo actualizados con valores medidos) y secciones nuevas en el README.
+- **Decisiones tomadas:** se usan las herramientas de PostgreSQL de la misma versión mayor que el servidor; `mongorestore` va con `--bypassDocumentValidation` para que el respaldo vuelva idéntico.
+- **Pendientes:**
+  - La tarea programada «SST Kotoduo - MongoDB» (`/sc onlogon`) no se pudo crear sin permisos de administrador; el comando quedó documentado en el README y hay que ejecutarlo desde una terminal de administrador.
+  - La programación diaria automática del respaldo todavía no existe (hoy se ejecuta a mano).
+  - Decidir qué hacer con las 5 propuestas de diseño anteriores a GridFS, que no tienen archivo.
+  - Catalina debe hacer el `push` y otra integrante revisar el Pull Request.
