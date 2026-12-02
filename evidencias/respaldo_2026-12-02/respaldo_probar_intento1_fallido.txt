@@ -1,0 +1,9 @@
+> sst-kotoduo@1.0.0 respaldo:probar
+> node scripts/respaldo/probar-restauracion.js
+
+La prueba de restauración falló: pg_restore.exe terminó con código 1.
+pg_restore: error: could not execute query: ERROR:  parámetro de configuración «transaction_timeout» no reconocido
+La orden era: SET transaction_timeout = 0;
+pg_restore: precauci�n: errores ignorados durante la recuperaci�n: 1
+
+(Causa: pg_dump de PostgreSQL 18 sobre un servidor 16. Corregido: se usan las herramientas de la misma versión mayor que el servidor.)

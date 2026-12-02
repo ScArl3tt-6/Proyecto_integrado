@@ -1,0 +1,31 @@
+
+> sst-kotoduo@1.0.0 respaldo:probar
+> node scripts/respaldo/probar-restauracion.js
+
+Respaldo probado: 2026-12-02_00-40-52
+Filas por tabla (PostgreSQL restaurado):
+  rol: 5
+  area: 8
+  usuario: 8
+  sesion: 187
+  tipo_trabajo: 5
+  etapa_plantilla: 13
+  trabajo: 15
+  etapa_trabajo: 23
+  diseno: 16
+  aprobacion_diseno: 14
+  material: 5
+  trabajo_material: 2
+Documentos por colección (MongoDB restaurado):
+  propuestas_diseno: 16 (en la base real: 16) OK
+  bitacora_eventos: 471 (en la base real: 471) OK
+  disenos.files: 11 (en la base real: 11) OK
+  disenos.chunks: 47 (en la base real: 47) OK
+Vínculo de los 16 diseños (diseno.ref_documento -> propuestas_diseno -> disenos.files):
+  con propuesta y archivo completo: 11 (11042993 bytes en GridFS)
+  propuesta sin archivo registrado (anteriores a GridFS): 5 [1, 2, 3, 4, 5]
+  sin propuesta en MongoDB: 0 []
+  archivo registrado pero ausente en GridFS: 0 []
+  resultado: OK
+Tiempos: PostgreSQL 882 ms; MongoDB 500 ms; total 1382 ms.
+Bases temporales "sst_restauracion" eliminadas.

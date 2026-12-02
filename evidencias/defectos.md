@@ -1728,3 +1728,20 @@ completa para el informe (sección de validación de resultados).
   la demostración>` al `.env` real, para que los enlaces generados sirvan de verdad a quien los
   reciba. No se modificó el `.env` real (acción que le corresponde decidir a ella, con el valor
   correcto para su caso).
+
+## DEF-58 — La restauración de MongoDB descartaba en silencio las propuestas anteriores a GridFS
+
+- **Encontrado el 02-12-2026** al ejecutar por primera vez `npm run respaldo:probar` (evidencia:
+  `evidencias/respaldo_2026-12-02/respaldo_probar_intento2_fallido.txt`).
+- **Qué pasó:** tras restaurar el respaldo, `propuestas_diseno` tenía 11 documentos y la base real 16;
+  la comprobación del vínculo del diseño 1 falló. `mongorestore` no avisó.
+- **Causa:** 5 propuestas (diseños 1 a 5) son anteriores a GridFS y no tienen `archivoId`; el
+  validador JSON Schema actual lo exige, y `mongorestore` descarta los documentos que no lo cumplen.
+- **Corrección:** `mongorestore` se ejecuta con `--bypassDocumentValidation` para que el respaldo
+  vuelva idéntico, y la prueba ahora compara cada colección con la base real y revisa el vínculo de
+  los 16 diseños (no solo del primero).
+- **Hallazgo previo, mismo día (intento 1):** `pg_restore` 18 no puede restaurar un volcado de
+  `pg_dump` 18 en un servidor 16 (`transaction_timeout`). Corregido: se usan las herramientas de la
+  misma versión mayor que el servidor.
+- **Estado:** Corregido y verificado (`respaldo_probar.txt`: 16 = 16 propuestas, vínculo OK).
+  Pendiente de decisión del equipo: las 5 propuestas sin archivo siguen sin PDF recuperable.

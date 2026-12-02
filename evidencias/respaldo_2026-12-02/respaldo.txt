@@ -1,0 +1,9 @@
+
+> sst-kotoduo@1.0.0 respaldo
+> node scripts/respaldo/respaldar.js
+
+Respaldo de PostgreSQL (pg_dump -Fc)...
+  listo: postgres_sst_kotoduo_2026-12-02_00-40-52.dump (68008 bytes)
+Respaldo de MongoDB (mongodump --gzip --archive)...
+  listo: mongo_sst_kotoduo_2026-12-02_00-40-52.archive.gz (5476918 bytes)
+Respaldo completo en 0.7 s. Carpeta: respaldos/

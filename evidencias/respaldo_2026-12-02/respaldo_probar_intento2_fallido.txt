@@ -1,0 +1,26 @@
+
+> sst-kotoduo@1.0.0 respaldo:probar
+> node scripts/respaldo/probar-restauracion.js
+
+Respaldo probado: 2026-12-02_00-39-55
+Filas por tabla (PostgreSQL restaurado):
+  rol: 5
+  area: 8
+  usuario: 8
+  sesion: 187
+  tipo_trabajo: 5
+  etapa_plantilla: 13
+  trabajo: 15
+  etapa_trabajo: 23
+  diseno: 16
+  aprobacion_diseno: 14
+  material: 5
+  trabajo_material: 2
+Documentos por colección (MongoDB restaurado):
+  propuestas_diseno: 11
+  bitacora_eventos: 471
+  disenos.files: 11
+  disenos.chunks: 47
+Vínculo del diseño 1: diseno.ref_documento -> propuestas_diseno: FALLA; -> disenos.files: FALLA
+Tiempos: PostgreSQL 1309 ms; MongoDB 4010 ms; total 5319 ms.
+Bases temporales "sst_restauracion" eliminadas.
