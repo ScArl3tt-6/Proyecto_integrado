@@ -6,3 +6,4 @@ datos-mongo-dev/
 .demo-credenciales.txt
 .mongo-admin-credenciales.txt
 coverage/
+respaldos/

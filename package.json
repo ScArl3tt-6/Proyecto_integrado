@@ -23,6 +23,8 @@
     "db:agregar-mfa": "node scripts/db/agregar-mfa.js",
     "db:agregar-novedades-vistas": "node scripts/db/agregar-novedades-vistas.js",
     "db:cifrar-mfa": "node scripts/db/cifrar-mfa-en-reposo.js",
+    "respaldo": "node scripts/respaldo/respaldar.js",
+    "respaldo:probar": "node scripts/respaldo/probar-restauracion.js",
     "verificar": "node scripts/verificar-entorno.js",
     "docs:guia-bases": "node scripts/generar-guia-bases.js",
     "entorno:verificacion": "node scripts/entorno-efimero.js"
