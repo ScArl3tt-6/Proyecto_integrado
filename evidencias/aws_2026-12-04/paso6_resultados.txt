@@ -1,0 +1,10 @@
+OK   Solicitud sin X-Origin-Verify responde 403 (status=403)
+OK   Lectura de /api/demo/cuentas (modo demo encendido) (6 cuentas)
+OK   Login con clave mala muestra un mensaje único (no revela si la cuenta existe)
+OK   Texto con <script> rechazado en "Nueva solicitud"
+OK   Jorge (Vendedor) crea una solicitud nueva (KT-2026-0008)
+OK   Valentina (Diseño) envía la propuesta con un PDF pequeño
+OK   Marcela (Producción) aprueba la propuesta
+OK   Luis (Operario, Bordado) comienza y completa la etapa
+OK   Luis (Operario) sin permiso en #/panel ("No tienes permiso")
+OK   Pantalla de ingreso usable a 390 px de ancho

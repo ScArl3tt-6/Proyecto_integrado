@@ -1,0 +1,35 @@
+Respaldo y prueba de restauracion ejecutados una vez en el servidor real (18.211.57.43), 04-12-2026.
+Salidas de journalctl, censuradas (sin contraseñas: el registro nunca las imprime).
+
+== npm run respaldo (systemctl start respaldo-diario.service) ==
+Respaldo de PostgreSQL (pg_dump -Fc)...
+  listo: postgres_sst_kotoduo_2026-12-04_19-04-32.dump (57082 bytes)
+Respaldo de MongoDB (mongodump --gzip --archive)...
+  listo: mongo_sst_kotoduo_2026-12-04_19-04-32.archive.gz (2207 bytes)
+Subiendo a s3://sst-kotoduo-respaldos-7x4k2/ ...
+  subido: postgres_sst_kotoduo_2026-12-04_19-04-32.dump
+  subido: mongo_sst_kotoduo_2026-12-04_19-04-32.archive.gz
+Respaldo completo en 2.6 s.
+
+Confirmado en el bucket (aws s3 ls s3://sst-kotoduo-respaldos-7x4k2/):
+2026-12-04 19:04:35       2207 mongo_sst_kotoduo_2026-12-04_19-04-32.archive.gz
+2026-12-04 19:04:34      57082 postgres_sst_kotoduo_2026-12-04_19-04-32.dump
+
+== npm run respaldo:probar (systemctl start respaldo-prueba.service) ==
+Respaldo probado: 2026-12-04_19-04-32
+Filas por tabla (PostgreSQL restaurado): rol 5, area 8, usuario 6, sesion 0, tipo_trabajo 5,
+etapa_plantilla 13, trabajo 6, etapa_trabajo 8, diseno 5, aprobacion_diseno 4, material 5,
+trabajo_material 0.
+Documentos por colección (MongoDB restaurado), todas OK contra la base real:
+  propuestas_diseno: 5 (en la base real: 5) OK
+  bitacora_eventos: 27 (en la base real: 27) OK
+  disenos.files: 5 (en la base real: 5) OK
+  disenos.chunks: 5 (en la base real: 5) OK
+Vínculo de los 5 diseños (diseno.ref_documento -> propuestas_diseno -> disenos.files):
+  con propuesta y archivo completo: 5 (70 bytes en GridFS)
+  resultado: OK
+Tiempos: PostgreSQL 450 ms; MongoDB 472 ms; total 922 ms.
+Bases temporales "sst_restauracion" eliminadas.
+
+Ambos timers (respaldo-diario.timer, respaldo-prueba.timer) quedaron habilitados para su
+próxima ejecución programada (03:00 diaria; 04:00 del día 1 de cada mes).

@@ -1,0 +1,16 @@
+Paso 6 (prompt 2, 04-12-2026): conexión psql desde el servidor EC2 hacia RDS con sslmode=verify-full.
+
+Ejecutado en el servidor real (sst-kotoduo-backend, 18.211.57.43), con el usuario de sistema "sst",
+usando las variables del propio .env (SST_PG_URL, SST_PG_CA) y PGSSLMODE=verify-full:
+
+$ psql "$SST_PG_URL" -c "SELECT ssl, version FROM pg_stat_ssl JOIN pg_stat_activity
+                          ON pg_stat_ssl.pid = pg_stat_activity.pid
+                          WHERE pg_stat_activity.pid = pg_backend_pid();"
+
+ ssl | version
+-----+---------
+ t   | TLSv1.3
+(1 row)
+
+Confirma que la conexión de la aplicación (y de los scripts de respaldo) hacia RDS PostgreSQL
+usa TLS 1.3 con verificación completa del certificado (verify-full), no solo "sslmode=require".
