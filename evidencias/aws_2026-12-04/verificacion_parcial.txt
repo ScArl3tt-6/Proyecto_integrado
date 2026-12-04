@@ -1,0 +1,24 @@
+Verificacion parcial contra el servidor real (18.211.57.43), 04-12-2026.
+No es el Paso 6 completo (eso necesita la aplicacion corriendo, bloqueado por RDS):
+solo lo que ya se puede comprobar con Nginx y la red.
+
+$ curl -s -o /dev/null -w "sin cabecera: %{http_code}\n" http://18.211.57.43/
+sin cabecera: 403
+
+$ curl -s -o /dev/null -w "con cabecera incorrecta: %{http_code}\n" -H "X-Origin-Verify: incorrecto" http://18.211.57.43/
+con cabecera incorrecta: 403
+
+$ ssh ... "systemctl is-active mongodb-sst nginx"
+active
+active
+
+$ ssh ... "timeout 5 bash -c 'echo > /dev/tcp/sst-kotoduo-db.cyhvbyygpbzl.us-east-1.rds.amazonaws.com/5432'"
+RDS_TCP_OK (puerto 5432 alcanzable, sin probar credenciales)
+
+Paquetes instalados (ejecutado en el servidor real):
+node v24.23.0
+nginx version: nginx/1.24.0 (Ubuntu)
+psql (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+db version v8.0.38 (mongod)
+mongodump version: 100.20.1
+aws-cli/2.43.2 Python/3.14.10 Linux/7.0.0-1018-aws exe/x86_64.ubuntu.24
