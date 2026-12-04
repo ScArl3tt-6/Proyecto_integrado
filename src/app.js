@@ -43,7 +43,12 @@ function crearApp({ entorno, pg, mongoDb, registro = console }) {
   app.use(helmet({
     // imgSrc admite "data:" para el código QR del segundo factor (Funcionalidad 5), que se genera
     // en el servidor como una imagen incrustada, sin subirla a ningún lado
-    contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], imgSrc: ["'self'", 'data:'], objectSrc: ["'none'"], frameAncestors: ["'none'"] } },
+    // upgradeInsecureRequests (directiva por defecto de Helmet) reescribe toda solicitud propia de
+    // "http:" a "https:", incluidos CSS/JS cargados por router.js: mientras el sitio se sirva por
+    // HTTP puro (desarrollo local y, hoy, el servidor de AWS sin API Gateway/HTTPS delante), eso
+    // deja al navegador pidiendo recursos a un puerto 443 que no existe y la página nunca termina
+    // de cargar. Se desactiva aquí; se puede quitar esta línea el día que haya HTTPS de verdad.
+    contentSecurityPolicy: { directives: { defaultSrc: ["'self'"], scriptSrc: ["'self'"], imgSrc: ["'self'", 'data:'], objectSrc: ["'none'"], frameAncestors: ["'none'"], upgradeInsecureRequests: null } },
     strictTransportSecurity: { maxAge: 31536000, includeSubDomains: true },
   }));
   // Las respuestas de la API contienen datos de sesión y de trabajos: no deben quedar en cachés del navegador ni de intermediarios
