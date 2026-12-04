@@ -4,3 +4,4 @@
 # infra/aws/nginx-configurar.sh con "git archive" desde Windows).
 infra/aws/*.sh text eol=lf
 *.service text eol=lf
+*.timer text eol=lf
