@@ -1,0 +1,20 @@
+[Unit]
+Description=SST Kotoduo (API + estático)
+After=network.target mongodb-sst.service
+Wants=mongodb-sst.service
+
+[Service]
+Type=simple
+User=sst
+Group=sst
+WorkingDirectory=/opt/sst-kotoduo
+EnvironmentFile=/etc/sst-kotoduo/.env
+ExecStart=/usr/bin/node src/servidor.js
+Restart=always
+RestartSec=5
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=true
+
+[Install]
+WantedBy=multi-user.target
