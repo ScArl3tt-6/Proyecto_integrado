@@ -10,7 +10,7 @@ const { Client } = require('pg');
 const { MongoClient, ObjectId } = require('mongodb');
 const {
   CARPETA_RESPALDOS, buscarHerramientaPg, buscarHerramientaMongo, exigirHerramienta, datosPostgres, versionMayorPg,
-  datosMongo, uriMongoAdmin, ejecutar, conArchivoConfigMongo, argumentosMongo,
+  datosMongo, uriMongoAdmin, ejecutar, conArchivoConfigMongo, argumentosMongo, opcionesSslPg,
 } = require('./comun');
 
 const BASE_TEMPORAL = 'sst_restauracion';
@@ -56,7 +56,7 @@ async function probar() {
   let falloPrincipal = null;
 
   try {
-    adminPg = new Client({ connectionString: process.env.SST_PG_PRUEBAS_URL });
+    adminPg = new Client({ connectionString: process.env.SST_PG_PRUEBAS_URL, ssl: opcionesSslPg().cliente });
     await adminPg.connect();
     adminMongo = new MongoClient(uriMongoAdmin(), { serverSelectionTimeoutMS: 3000 });
     await adminMongo.connect();
@@ -68,7 +68,7 @@ async function probar() {
     let t = Date.now();
     await adminPg.query(`CREATE DATABASE ${BASE_TEMPORAL}`);
     await ejecutar(pgRestore, ['--no-owner', '--no-acl', '-h', pg.host, '-p', pg.puerto, '-U', pg.usuario, '-d', BASE_TEMPORAL, respaldo.pg],
-      { entorno: { PGPASSWORD: pg.clave }, secretos: [pg.clave] });
+      { entorno: { PGPASSWORD: pg.clave, ...opcionesSslPg().entorno }, secretos: [pg.clave] });
     tiempos.postgres = Date.now() - t;
 
     t = Date.now();
@@ -81,7 +81,7 @@ async function probar() {
       { secretos: [mongo.clave] }));
     tiempos.mongo = Date.now() - t;
 
-    const restaurada = new Client({ connectionString: urlConBase(process.env.SST_PG_PRUEBAS_URL, BASE_TEMPORAL) });
+    const restaurada = new Client({ connectionString: urlConBase(process.env.SST_PG_PRUEBAS_URL, BASE_TEMPORAL), ssl: opcionesSslPg().cliente });
     await restaurada.connect();
     try {
       for (const tabla of TABLAS) {

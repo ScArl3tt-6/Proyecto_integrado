@@ -73,9 +73,21 @@ function exigirHerramienta(ruta, nombre, ayuda) {
   return ruta;
 }
 
+// Despliegue en AWS (prompt 2, 04-12-2026): contra RDS con TLS obligatorio (sslmode=verify-full),
+// tanto el cliente de "pg" como pg_dump/pg_restore (que leen PGSSLMODE/PGSSLROOTCERT, variables
+// estándar de libpq) necesitan las mismas credenciales TLS que ya usa el servidor en marcha
+// (src/db/postgres.js). Sin SST_PG_SSL=1, todo sigue como siempre (sin TLS, como en desarrollo local).
+function opcionesSslPg() {
+  if (process.env.SST_PG_SSL !== '1') return { cliente: undefined, entorno: {} };
+  const ca = process.env.SST_PG_CA;
+  if (!ca) throw new Error('SST_PG_SSL=1 requiere SST_PG_CA (ruta al paquete de la entidad certificadora de RDS).');
+  // eslint-disable-next-line security/detect-non-literal-fs-filename
+  return { cliente: { ca: fs.readFileSync(ca, 'utf8'), rejectUnauthorized: true }, entorno: { PGSSLMODE: 'verify-full', PGSSLROOTCERT: ca } };
+}
+
 async function versionMayorPg(url) {
   const { Client } = require('pg');
-  const cliente = new Client({ connectionString: url });
+  const cliente = new Client({ connectionString: url, ssl: opcionesSslPg().cliente });
   await cliente.connect();
   try {
     return Math.floor(Number((await cliente.query('SHOW server_version_num')).rows[0].server_version_num) / 10000);
@@ -156,4 +168,5 @@ function sellarFecha(fecha = new Date()) {
 module.exports = {
   RAIZ, CARPETA_RESPALDOS, buscarHerramientaPg, buscarHerramientaMongo, exigirHerramienta,
   datosPostgres, versionMayorPg, datosMongo, uriMongoAdmin, ejecutar, conArchivoConfigMongo, argumentosMongo, sellarFecha,
+  opcionesSslPg,
 };

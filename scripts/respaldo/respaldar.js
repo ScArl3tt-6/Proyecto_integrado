@@ -7,7 +7,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   CARPETA_RESPALDOS, buscarHerramientaPg, buscarHerramientaMongo, exigirHerramienta, datosPostgres, versionMayorPg,
-  datosMongo, uriMongoAdmin, ejecutar, conArchivoConfigMongo, argumentosMongo, sellarFecha,
+  datosMongo, uriMongoAdmin, ejecutar, conArchivoConfigMongo, argumentosMongo, sellarFecha, opcionesSslPg,
 } = require('./comun');
 
 const AYUDA_MONGO = 'Instala "MongoDB Database Tools" (https://www.mongodb.com/try/download/database-tools) y agrega su carpeta bin al PATH, o define SST_MONGO_TOOLS_BIN. No se usa ninguna alternativa.';
@@ -29,7 +29,7 @@ async function respaldar() {
   const inicio = Date.now();
   console.log('Respaldo de PostgreSQL (pg_dump -Fc)...');
   await ejecutar(pgDump, ['-Fc', '-h', pg.host, '-p', pg.puerto, '-U', pg.usuario, '-d', pg.base, '-f', archivoPg],
-    { entorno: { PGPASSWORD: pg.clave }, secretos: [pg.clave] });
+    { entorno: { PGPASSWORD: pg.clave, ...opcionesSslPg().entorno }, secretos: [pg.clave] });
   console.log(`  listo: ${path.basename(archivoPg)} (${fs.statSync(archivoPg).size} bytes)`);
 
   console.log('Respaldo de MongoDB (mongodump --gzip --archive)...');
