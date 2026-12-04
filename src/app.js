@@ -35,7 +35,11 @@ function crearApp({ entorno, pg, mongoDb, registro = console }) {
 
   const app = express();
   app.disable('x-powered-by');
-  app.set('trust proxy', 1); // detrás de Nginx
+  // Despliegue en AWS (prompt 2, 04-12-2026): configurable (SST_TRUST_PROXY), apagado por defecto.
+  // Se enciende solo cuando de verdad hay un proxy delante (Nginx, y detrás de este, API
+  // Gateway), para que req.ip refleje la IP real del cliente y el límite de intentos y las
+  // cookies "Secure" funcionen como corresponde; en desarrollo local (sin proxy) queda apagado.
+  app.set('trust proxy', entorno.confiarProxy ? 1 : false);
   app.use(helmet({
     // imgSrc admite "data:" para el código QR del segundo factor (Funcionalidad 5), que se genera
     // en el servidor como una imagen incrustada, sin subirla a ningún lado

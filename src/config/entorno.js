@@ -44,6 +44,16 @@ function cargarEntorno() {
     // Despliegue en AWS (04-12-2026): API Gateway HTTP rechaza cuerpos de más de 10 MB; en la nube
     // esta variable se fija en 9. Local y en el demo de un solo servidor, 15 (el de siempre).
     archivoMaxMb: Number(process.env.SST_ARCHIVO_MAX_MB || 15),
+    // Despliegue en AWS (prompt 2, 04-12-2026): apagado por defecto a propósito. Solo se activa
+    // cuando de verdad hay un proxy delante (Nginx, y detrás de este, API Gateway) que agrega
+    // X-Forwarded-For; si no, "confiar" en esa cabecera permitiría falsear la IP y saltarse los
+    // límites de intentos. Ver src/app.js.
+    confiarProxy: process.env.SST_TRUST_PROXY === '1',
+    // TLS hacia RDS (sslmode=verify-full): sin SST_PG_SSL=1, todo sigue como siempre (sin TLS,
+    // como en desarrollo local). Con SST_PG_SSL=1, SST_PG_CA debe apuntar al paquete de la entidad
+    // certificadora de RDS (global-bundle.pem) para verificar el certificado por completo.
+    pgSsl: process.env.SST_PG_SSL === '1',
+    pgCa: process.env.SST_PG_CA || null,
   });
 }
 

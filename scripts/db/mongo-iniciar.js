@@ -24,11 +24,21 @@ function puertoAbierto(puerto, host) {
 }
 
 function buscarMongod() {
-  const base = 'C:\\Program Files\\MongoDB\\Server';
-  if (fs.existsSync(base)) {
-    const versiones = fs.readdirSync(base).sort().reverse();
-    for (const version of versiones) {
-      const ruta = path.join(base, version, 'bin', 'mongod.exe');
+  if (process.platform === 'win32') {
+    const base = 'C:\\Program Files\\MongoDB\\Server';
+    if (fs.existsSync(base)) {
+      const versiones = fs.readdirSync(base).sort().reverse();
+      for (const version of versiones) {
+        const ruta = path.join(base, version, 'bin', 'mongod.exe');
+        if (fs.existsSync(ruta)) return ruta;
+      }
+    }
+  } else {
+    // Despliegue en AWS (prompt 2, 04-12-2026): en Ubuntu, el paquete oficial de MongoDB 8
+    // instala "mongod" en /usr/bin (visible en el PATH para cualquier usuario). Se deja esta
+    // ruta típica como respaldo por si se invoca este script desde un entorno sin PATH completo
+    // (por ejemplo, una unidad de systemd con un PATH mínimo).
+    for (const ruta of ['/usr/bin/mongod', '/usr/local/bin/mongod']) {
       if (fs.existsSync(ruta)) return ruta;
     }
   }

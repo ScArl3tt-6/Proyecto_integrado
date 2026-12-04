@@ -1,9 +1,10 @@
 'use strict';
 // Script idempotente: crea la base sst_kotoduo y los roles de aplicación con privilegios mínimos.
-// Se ejecuta con `npm run db:crear`. Pide la contraseña del superusuario postgres por consola oculta
-// (o usa PGPASSWORD si ya está definida) y NO la guarda en ningún lado: desde esta ejecución en
-// adelante, la aplicación usa sst_app, los scripts de esquema usan sst_propietario y las pruebas
-// automáticas usan sst_pruebas, así que esa contraseña no se vuelve a pedir nunca más.
+// Se ejecuta con `npm run db:crear`. Pide la contraseña del usuario administrador (local:
+// "postgres"; en RDS, el usuario maestro, configurable con SST_PG_ADMIN_USUARIO) por consola oculta
+// o por entrada estándar (o usa PGPASSWORD si ya está definida) y NO la guarda en ningún lado: desde
+// esta ejecución en adelante, la aplicación usa sst_app, los scripts de esquema usan sst_propietario
+// y las pruebas automáticas usan sst_pruebas, así que esa contraseña no se vuelve a pedir nunca más.
 const fs = require('node:fs');
 const path = require('node:path');
 const crypto = require('node:crypto');
@@ -17,6 +18,15 @@ const HOST = process.env.SST_PG_HOST || '127.0.0.1';
 const PUERTO = Number(process.env.SST_PG_PUERTO || 5432);
 const BASE = process.env.SST_PG_BASE || 'sst_kotoduo';
 const RUTA_ENV = path.join(__dirname, '..', '..', '.env');
+// Despliegue en AWS (prompt 2, 04-12-2026): en RDS el usuario maestro no se llama "postgres" (es
+// sst_maestro); local sigue siendo "postgres" por defecto, sin cambiar nada para quien ya lo usa.
+const ADMIN_USUARIO = process.env.SST_PG_ADMIN_USUARIO || 'postgres';
+
+function opcionesSsl() {
+  if (process.env.SST_PG_SSL !== '1') return undefined;
+  if (!process.env.SST_PG_CA) throw new Error('SST_PG_SSL=1 requiere SST_PG_CA (ruta al paquete de la entidad certificadora de RDS).');
+  return { ca: fs.readFileSync(process.env.SST_PG_CA, 'utf8'), rejectUnauthorized: true };
+}
 
 // Privilegios mínimos por tabla: solo lo que src/modulos ejecuta hoy (verificado con grep sobre
 // INSERT/UPDATE/DELETE). Ninguna tabla tiene DELETE porque el código nunca borra filas: los trabajos,
@@ -39,7 +49,7 @@ function urlPg(usuario, contrasena, baseDatos) {
 }
 
 async function conectar(baseDatos, usuario, contrasena) {
-  const cliente = new Client({ host: HOST, port: PUERTO, user: usuario, password: contrasena, database: baseDatos });
+  const cliente = new Client({ host: HOST, port: PUERTO, user: usuario, password: contrasena, database: baseDatos, ssl: opcionesSsl() });
   await cliente.connect();
   return cliente;
 }
@@ -77,10 +87,10 @@ function actualizarEnv(valores) {
 }
 
 async function principal() {
-  const contrasenaAdmin = await obtenerContrasenaAdmin();
+  const contrasenaAdmin = await obtenerContrasenaAdmin(`Contraseña del usuario administrador "${ADMIN_USUARIO}" (no se muestra en pantalla): `);
 
-  console.log(`Conectando como superusuario a PostgreSQL en ${HOST}:${PUERTO}...`);
-  const admin = await conectar('postgres', 'postgres', contrasenaAdmin);
+  console.log(`Conectando como "${ADMIN_USUARIO}" a PostgreSQL en ${HOST}:${PUERTO}...`);
+  const admin = await conectar('postgres', ADMIN_USUARIO, contrasenaAdmin);
   console.log('Conectado. Revisando roles...');
 
   const nuevas = {};
@@ -101,7 +111,7 @@ async function principal() {
   // El esquema "public" de una base nueva no queda de propiedad de quien la crea (cambio de
   // PostgreSQL 15): sin este paso, sst_propietario no podría crear tablas en su propia base.
   if (baseRecienCreada) {
-    const adminEnBase = await conectar(BASE, 'postgres', contrasenaAdmin);
+    const adminEnBase = await conectar(BASE, ADMIN_USUARIO, contrasenaAdmin);
     await adminEnBase.query('ALTER SCHEMA public OWNER TO sst_propietario');
     await adminEnBase.end();
     console.log('  esquema "public" traspasado a sst_propietario.');

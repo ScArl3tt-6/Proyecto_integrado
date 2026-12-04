@@ -38,6 +38,18 @@ async function respaldar() {
     { secretos: [mongo.clave] }));
   console.log(`  listo: ${path.basename(archivoMongo)} (${fs.statSync(archivoMongo).size} bytes)`);
 
+  // Despliegue en AWS (prompt 2, 04-12-2026): sin SST_RESPALDO_S3, todo sigue como siempre (solo
+  // queda en respaldos/, como en desarrollo local). Con la variable, sube ambos archivos al bucket
+  // con "aws s3 cp", usando las credenciales del rol de la instancia EC2 (sin claves en el servidor).
+  if (process.env.SST_RESPALDO_S3) {
+    const bucket = process.env.SST_RESPALDO_S3;
+    console.log(`Subiendo a s3://${bucket}/ ...`);
+    for (const archivo of [archivoPg, archivoMongo]) {
+      await ejecutar('aws', ['s3', 'cp', archivo, `s3://${bucket}/${path.basename(archivo)}`]);
+      console.log(`  subido: ${path.basename(archivo)}`);
+    }
+  }
+
   console.log(`Respaldo completo en ${((Date.now() - inicio) / 1000).toFixed(1)} s. Carpeta: respaldos/`);
 }
 

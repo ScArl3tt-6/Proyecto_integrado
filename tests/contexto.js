@@ -57,6 +57,7 @@ async function crearContexto({ envolverMongo, entornoExtra = {} } = {}) {
     limiteGeneral: 100000, // sin límite general en las pruebas, salvo que una prueba lo fije
     urlBase: 'http://localhost:3000', // para los enlaces de primer acceso/restablecimiento; una prueba puede sobrescribirlo
     archivoMaxMb: 15,
+    confiarProxy: false,
     ...entornoExtra,
   };
 

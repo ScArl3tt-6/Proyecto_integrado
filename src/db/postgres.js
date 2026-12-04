@@ -1,4 +1,5 @@
 'use strict';
+const fs = require('node:fs');
 const { Pool, types } = require('pg');
 
 // pg devuelve BIGINT y NUMERIC como texto (para no perder precisión) y DATE como objeto Date en
@@ -17,13 +18,20 @@ const tiposPersonalizados = {
 
 // PostgreSQL real (16), accedido siempre con el rol de menor privilegio que corresponda
 // (sst_app en producción y demostración, sst_propietario o sst_pruebas solo desde scripts/tests).
-async function crearBaseRelacional(urlConexion) {
+// Despliegue en AWS (prompt 2, 04-12-2026): con ssl=true (SST_PG_SSL=1) la conexión a RDS va con
+// TLS y verificación completa del certificado (sslmode=verify-full) contra el paquete de la
+// entidad certificadora indicado en ca (SST_PG_CA); sin ssl, se conecta igual que siempre.
+async function crearBaseRelacional(urlConexion, { ssl = false, ca = null } = {}) {
   if (!urlConexion) throw new Error('crearBaseRelacional necesita una URL de conexión (SST_PG_URL)');
+  if (ssl && !ca) throw new Error('SST_PG_SSL=1 requiere SST_PG_CA (ruta al paquete de la entidad certificadora de RDS)');
   const pool = new Pool({
     connectionString: urlConexion,
     application_name: 'sst-kotoduo',
     max: 10,
     types: tiposPersonalizados,
+    // ca viene de SST_PG_CA (configuración del servidor), nunca de una entrada del usuario
+    // eslint-disable-next-line security/detect-non-literal-fs-filename
+    ssl: ssl ? { ca: fs.readFileSync(ca, 'utf8'), rejectUnauthorized: true } : undefined,
   });
   // Falla temprano y con un mensaje claro si la URL, el host o las credenciales están mal, en vez
   // de que el primer error aparezca recién con la primera consulta de un servicio.
