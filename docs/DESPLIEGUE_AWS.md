@@ -75,9 +75,18 @@ ssh -i $env:USERPROFILE\Downloads\sst-kotoduo-key.pem ubuntu@18.211.57.43 "sudo 
 
 ## 6. Estado al cierre de esta sesión (04-12-2026)
 
-Bloqueado: la base `sst_kotoduo` y los roles de aplicación en RDS todavía no se crearon (falta la
-contraseña del usuario maestro `sst_maestro`, que no se pide ni se imprime en estas sesiones). Por
-eso `sst-kotoduo.service` está instalado y habilitado pero **sin iniciar**, y los timers de
-respaldo están instalados pero **sin habilitar**. Lo demás (red, Nginx, MongoDB propio, código
-desplegado, dependencias instaladas) ya funciona. Ver `docs/BITACORA_DE_SESIONES.md` para el
-detalle completo de esta sesión.
+Completo: la base `sst_kotoduo` y los roles de aplicación en RDS (`sst_app`, `sst_propietario`,
+`sst_pruebas`) se crearon con `infra/aws/configurar-bases.sh`, con TLS obligatorio
+(`sslmode=verify-full`, confirmado en TLS 1.3). `sst-kotoduo.service` está **activo**, con datos de
+demostración sembrados y luego el modo demostración apagado (`SST_MODO_DEMO=0`). Los timers
+`respaldo-diario.timer` / `respaldo-prueba.timer` están **habilitados** y se probaron manualmente
+con éxito contra RDS/S3/MongoDB reales (ver `evidencias/aws_2026-12-04/respaldo_servidor_real.txt`).
+El Paso 6 (verificación de extremo a extremo con Playwright contra la URL pública) pasó sus 10
+comprobaciones (`scripts/verificacion-e2e-aws.js`, evidencia en `evidencias/aws_2026-12-04/`).
+Dos defectos reales encontrados y corregidos durante esta verificación (no eran solo "ruido de
+consola"): el CSP por defecto de Helmet traía `upgrade-insecure-requests`, que reescribía a HTTPS
+cada recurso relativo y dejaba la página sin cargar por completo en un navegador real mientras no
+haya HTTPS delante (`src/app.js`); y la cookie de sesión se marcaba `Secure` solo por
+`NODE_ENV=production`, que un navegador real descarta sin aviso por una conexión HTTP pura, dejando
+el inicio de sesión "exitoso" (200) sin sesión real detrás (`src/modulos/auth/rutasAutenticacion.js`,
+ahora usa `req.secure`). Ver `docs/BITACORA_DE_SESIONES.md` para el detalle completo de esta sesión.

@@ -5,6 +5,75 @@ No se borran entradas anteriores aunque algo se corrija después.
 
 ---
 
+## 04-12-2026 (sesión 3) — RDS creado, aplicación activa en AWS y Paso 6 (verificación E2E) completo
+
+- **Participantes:** Catalina Quezada, Génesis Quezada y Malia Cabrera (según lo indicado en la sesión).
+- **Objetivo:** continuar desde la sesión 2 (bloqueada por la contraseña maestra de RDS): crear la
+  base y los roles en RDS, iniciar la aplicación, habilitar los timers de respaldo y completar el
+  Paso 6 (verificación de extremo a extremo contra el servidor público).
+- **Qué se hizo:**
+  - La contraseña maestra de RDS se leyó una sola vez desde un archivo local fuera del repositorio
+    (nunca impresa ni guardada en ningún archivo del proyecto) y se envió por entrada estándar de
+    SSH a `infra/aws/configurar-bases.sh`. Quedaron creados: la base `sst_kotoduo`, los roles
+    `sst_propietario`, `sst_app` y `sst_pruebas`, el esquema y los datos de catálogo, con TLS
+    obligatorio (confirmado `sslmode=verify-full`, TLS 1.3 — evidencia en
+    `evidencias/aws_2026-12-04/paso6_psql_tls.txt`).
+  - **Defecto real encontrado y corregido:** tres scripts más (además de `src/servidor.js`, ya
+    corregido en la sesión 2) abrían su propia conexión a PostgreSQL sin las credenciales TLS de
+    RDS y fallaban contra `pg_hba.conf` ("no encryption"): `scripts/sembrar-demo.js`,
+    `scripts/respaldo/comun.js` (`versionMayorPg`) y `scripts/respaldo/respaldar.js` /
+    `probar-restauracion.js` (`pg_dump`/`pg_restore`, que leen `PGSSLMODE`/`PGSSLROOTCERT`, no
+    banderas). Se centralizó en `opcionesSslPg()` (`scripts/respaldo/comun.js`) para no repetir la
+    lógica cuatro veces. 108/108 pruebas siguieron en verde después de cada corrección.
+  - Datos de demostración sembrados con `npm run demo:sembrar` (con `NODE_ENV=development` solo para
+    esa ejecución puntual, nunca persistido en el `.env` del servidor, que sigue en `production`) y
+    luego apagados (`SST_MODO_DEMO=0`) al terminar el Paso 6.
+  - `sst-kotoduo.service` iniciado y activo. Timers `respaldo-diario.timer` y `respaldo-prueba.timer`
+    habilitados y probados manualmente contra RDS/S3/MongoDB reales con éxito (subida a
+    `s3://sst-kotoduo-respaldos-7x4k2/` confirmada con `aws s3 ls`; restauración de prueba con
+    coincidencia total de filas/documentos y vínculo diseño↔GridFS en 5/5 — evidencia en
+    `evidencias/aws_2026-12-04/respaldo_servidor_real.txt`).
+  - **Paso 6 (`scripts/verificacion-e2e-aws.js`, Playwright contra `http://18.211.57.43`):** 10/10
+    comprobaciones en verde (sin cabecera → 403; mensaje único ante clave mala; `<script>`
+    rechazado; recorrido completo Jorge → Valentina con PDF → Marcela → Luis, con Luis bloqueado en
+    `#/panel`; vista a 390 px). Evidencia (capturas y `paso6_resultados.txt`) en
+    `evidencias/aws_2026-12-04/`.
+  - **Dos defectos reales encontrados y corregidos durante el Paso 6** (no eran ruido de consola):
+    1) el CSP por defecto de Helmet traía `upgrade-insecure-requests`, que reescribía a `https:`
+       cada recurso relativo (CSS/JS) y dejaba la página sin cargar nunca por completo en un
+       navegador real mientras el servidor sirva solo por HTTP (`src/app.js`); se desactivó esa
+       directiva hasta que haya HTTPS de verdad delante.
+    2) la cookie de sesión se marcaba `Secure` solo por `NODE_ENV=production`, sin importar si la
+       conexión era HTTP o HTTPS; un navegador real descarta sin aviso una cookie `Secure` recibida
+       por HTTP, así que el inicio de sesión respondía 200 pero no dejaba sesión real
+       (`src/modulos/auth/rutasAutenticacion.js`): ahora usa `req.secure` (ya correcto gracias al
+       `trust proxy` + `X-Forwarded-Proto` de Nginx), que pasará a `true` solo cuando haya HTTPS.
+  - Durante la depuración también se encontraron y corrigieron dos errores propios del script de
+    verificación (no de la aplicación): `locator.isVisible()`/`isHidden()` no esperan a que el
+    elemento aparezca o desaparezca (son una foto instantánea), y algunos botones de confirmación de
+    diálogo necesitaban `exact: true` para no confundirse con el botón que abre el diálogo.
+  - `docs/DESPLIEGUE_AWS.md` e `infra/aws/RECURSOS.md` actualizados: ya no describen RDS/la
+    aplicación como bloqueados.
+- **Commits generados (rama `feature/funcionalidad-completa`, sin push):** TLS en siembra/respaldo
+  (`5bac546`, `5e60284`), corrección del CSP (`dde8af1`), corrección de la cookie `Secure`
+  (`ce9e040`), script y evidencia del Paso 6 (`35c4f39`), más este commit de documentación.
+- **Decisiones tomadas:**
+  - Los dos defectos del Paso 6 se corrigieron en el código de la aplicación (no se parchó solo el
+    script de verificación), porque afectan a cualquiera que abra el sitio en un navegador real
+    mientras no haya HTTPS, no solo a Playwright.
+  - `upgrade-insecure-requests` y el flag `Secure` de las cookies quedan atados a la conexión real
+    (sin HTTPS, por ahora) en vez de a un valor fijo, para que ambos se activen solos el día que
+    haya HTTPS de verdad delante (API Gateway), sin tocar este código de nuevo.
+- **Pendiente para la próxima sesión:**
+  - Correr `npm run lint && npm run pruebas` una vez más antes de cerrar (ver resumen final del
+    chat) y, si hay URL de API Gateway con HTTPS, actualizar `SST_URL_BASE` y reconsiderar activar
+    de nuevo `upgrade-insecure-requests`.
+  - Catalina debe hacer el `push` de la rama `feature/funcionalidad-completa` desde su propia cuenta,
+    y alguna integrante distinta de quien programó debe revisar la solicitud de incorporación.
+  - Repetir el Paso 6 (y la Fase 3 de accesibilidad con `@axe-core/playwright`) cuando exista HTTPS.
+
+---
+
 ## 04-12-2026 (sesión 2) — Despliegue en AWS por SSH: servidor preparado, RDS bloqueado por la contraseña
 
 - **Participantes:** Catalina Quezada, Génesis Quezada y Malia Cabrera (según la instrucción de la sesión).
