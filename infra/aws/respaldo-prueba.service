@@ -1,0 +1,11 @@
+[Unit]
+Description=Prueba mensual de restauracion del respaldo de SST Kotoduo
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sst
+Group=sst
+WorkingDirectory=/opt/sst-kotoduo
+EnvironmentFile=/etc/sst-kotoduo/.env
+ExecStart=/usr/bin/npm run respaldo:probar

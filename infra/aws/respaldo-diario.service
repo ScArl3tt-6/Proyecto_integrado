@@ -1,0 +1,11 @@
+[Unit]
+Description=Respaldo diario de SST Kotoduo (PostgreSQL + MongoDB, sube a S3)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sst
+Group=sst
+WorkingDirectory=/opt/sst-kotoduo
+EnvironmentFile=/etc/sst-kotoduo/.env
+ExecStart=/usr/bin/npm run respaldo

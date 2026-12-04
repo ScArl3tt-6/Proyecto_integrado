@@ -1,0 +1,10 @@
+[Unit]
+Description=Ejecuta el respaldo diario de SST Kotoduo todos los dias a las 03:00
+
+[Timer]
+OnCalendar=*-*-* 03:00:00
+Persistent=true
+RandomizedDelaySec=300
+
+[Install]
+WantedBy=timers.target
