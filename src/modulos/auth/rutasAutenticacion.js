@@ -48,9 +48,14 @@ function rutasAutenticacion({ autenticacion, entorno, autenticar, verificarCsrf,
     windowMs: 15 * 60 * 1000, limit: 5, standardHeaders: 'draft-7', legacyHeaders: false, message: mensaje,
     keyGenerator: (req) => `usuario:${req.usuario.id}`,
   });
-  const opcionesCookie = { httpOnly: true, secure: entorno.produccion, sameSite: 'strict', path: '/' };
-
-  function entregarCookies(res, { tokenAcceso, tokenRenovacion, csrf }) {
+  // Despliegue en AWS (prompt 2, 04-12-2026): "secure" no puede depender solo de NODE_ENV=production,
+  // porque este servidor (como cualquier otro sin HTTPS todavía delante) es production sirviendo por
+  // HTTP puro; un navegador real descarta sin avisar toda cookie "Secure" recibida por una conexión
+  // insegura, así que el inicio de sesión "funcionaba" (200) pero no dejaba sesión alguna. req.secure
+  // ya refleja la conexión real (gracias a "trust proxy" y X-Forwarded-Proto que pone Nginx): queda
+  // en false aquí y hoy, y pasará solo a true el día que haya HTTPS de verdad delante.
+  function entregarCookies(req, res, { tokenAcceso, tokenRenovacion, csrf }) {
+    const opcionesCookie = { httpOnly: true, secure: req.secure, sameSite: 'strict', path: '/' };
     res.cookie(COOKIE_ACCESO, tokenAcceso, { ...opcionesCookie, maxAge: entorno.minutosAcceso * 60 * 1000 });
     res.cookie(COOKIE_RENOVACION, tokenRenovacion, { ...opcionesCookie, path: '/api/auth', maxAge: entorno.horasSesion * 3600 * 1000 });
     if (csrf) res.cookie(COOKIE_CSRF, csrf, { ...opcionesCookie, httpOnly: false });
@@ -61,7 +66,7 @@ function rutasAutenticacion({ autenticacion, entorno, autenticar, verificarCsrf,
     const resultado = await autenticacion.iniciarSesion({ correo, contrasena, ip: req.ip });
     if (!resultado.ok) return res.status(401).json({ error: 'Credenciales inválidas o cuenta bloqueada temporalmente' });
     if (resultado.requiereMfa) return res.json({ requiereMfa: true, desafio: resultado.desafio });
-    entregarCookies(res, resultado);
+    entregarCookies(req, res, resultado);
     return res.json({ rol: resultado.rol, csrf: resultado.csrf });
   });
 
@@ -75,7 +80,7 @@ function rutasAutenticacion({ autenticacion, entorno, autenticar, verificarCsrf,
     if (!resultado.ok) {
       return res.status(401).json({ error: 'Código incorrecto o vencido, o la verificación caducó. Vuelve a ingresar tu correo y contraseña.' });
     }
-    entregarCookies(res, resultado);
+    entregarCookies(req, res, resultado);
     return res.json({ rol: resultado.rol, csrf: resultado.csrf });
   });
 
@@ -87,7 +92,7 @@ function rutasAutenticacion({ autenticacion, entorno, autenticar, verificarCsrf,
       res.clearCookie(COOKIE_ACCESO).clearCookie(COOKIE_RENOVACION, { path: '/api/auth' });
       return res.status(401).json({ error: 'Sesión no válida' });
     }
-    entregarCookies(res, resultado);
+    entregarCookies(req, res, resultado);
     return res.status(204).end();
   });
 
