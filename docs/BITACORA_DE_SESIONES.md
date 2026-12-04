@@ -5,6 +5,47 @@ No se borran entradas anteriores aunque algo se corrija después.
 
 ---
 
+## 04-12-2026 — Despliegue en AWS (en curso): diagnóstico, login de demostración y tamaño de archivo configurable
+
+- **Participantes:** Catalina Quezada, Génesis Quezada y Malia Cabrera (según la instrucción de la sesión).
+- **Objetivo:** dejar SST Kotoduo desplegado en AWS para la presentación del 11-12-2026, con URL
+  pública, HTTPS, datos de demostración, consultas SQL contra RDS y un login de demostración con
+  botones por rol.
+- **Bloqueo real (Fase 0, no avanza sin esto):** AWS CLI v2 no está instalado en esta máquina (ni en
+  PATH ni en las rutas típicas de instalación; `winget` tampoco lo encuentra). Por diseño de la
+  propia Fase 0 ("no avances si falla"), toda la Fase 1 (infraestructura: EC2, RDS, S3, API Gateway,
+  CloudWatch/SNS) queda detenida hasta que el equipo instale la CLI (`winget install
+  Amazon.AWSCLI`) y ejecute `aws configure` con sus propias credenciales (nunca las pide ni las ve
+  el asistente).
+- **Qué se hizo mientras tanto (no depende de AWS):**
+  - **Fase 2, login de demostración:** variable `SST_MODO_DEMO` (apagada por defecto); con ella
+    encendida, `GET /api/demo/cuentas` (`src/modulos/demo/rutasDemo.js`) lee `.demo-credenciales.txt`
+    (lo genera `npm run demo:sembrar`, nunca el repositorio) y excluye cuentas con la verificación en
+    dos pasos activada; apagada, responde 404. Botones por rol en la pantalla de ingreso
+    (`web/js/pantallas/ingreso.js`) que solo rellenan correo/contraseña (la persona igual presiona
+    "Ingresar"). Riesgo documentado en `docs/VULNERABILIDADES_CONOCIDAS.md` (nuevo). Scripts
+    `infra/aws/demo-encender.sh` y `demo-apagar.sh` para el servidor (todavía no probados en un
+    servidor real, porque no existe uno).
+  - **Tamaño máximo de archivo de diseño configurable:** `SST_ARCHIVO_MAX_MB` (15 por defecto; en AWS
+    será 9, por el límite de 10 MB de API Gateway HTTP). Se sacó el límite fijo de
+    `src/dominio/archivosDiseno.js` (ahora `crearValidadorArchivoDiseno(bytes)`), se actualizó el
+    esquema de validación de `src/modulos/disenos/rutasDisenos.js`, se expuso en `GET /api/catalogos`
+    para que la pantalla de "Enviar propuesta" muestre y valide el límite real en vez de uno fijo.
+  - Pruebas nuevas para ambas cosas (unitarias e integración); `npm run lint` y `npm run pruebas`
+    quedan en verde (106 pruebas).
+- **Decisiones tomadas:** el login de demostración consulta la base en cada solicitud (no cachea)
+  para poder excluir cuentas con MFA activado de forma confiable; el límite de archivo se inyecta
+  desde `entorno` en vez de leer `process.env` directo en el dominio, igual que ya hacía
+  `entorno.claveMfa`.
+- **Pendiente para la próxima sesión (todo lo que depende de la Fase 1):** instalar AWS CLI y
+  correr `aws configure`; recién ahí seguir con los grupos de seguridad, RDS, EC2, API Gateway, S3,
+  CloudWatch/SNS, los túneles, las consultas SQL de la presentación, la verificación de extremo a
+  extremo contra la URL pública, y las partes de la Fase 3 que necesitan esa URL (ZAP contra la URL
+  pública). Las partes de Fase 3 que no dependen de AWS (axe-core, `npm audit`, SAST) quedan para
+  continuar en cuanto se retome esta sesión.
+
+---
+
 ## 16 al 18-11-2026 — Fase 1: materiales, archivos reales, restablecimiento, cierre por inactividad, MFA
 
 - **Participantes:** Catalina Quezada, Génesis Quezada. (Malia Cabrera tiene la invitación como
