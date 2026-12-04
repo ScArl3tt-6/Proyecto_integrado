@@ -1,0 +1,6 @@
+# Los scripts que se ejecutan en el servidor Linux (por SSH o con "git archive") deben quedar con
+# fin de línea LF siempre, sin importar el core.autocrlf de quien los edite en Windows: un CRLF en
+# el shebang o en "set -euo pipefail" rompe el script en bash (detectado el 04-12-2026 al desplegar
+# infra/aws/nginx-configurar.sh con "git archive" desde Windows).
+infra/aws/*.sh text eol=lf
+*.service text eol=lf
