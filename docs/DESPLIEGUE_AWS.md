@@ -1,0 +1,83 @@
+# Despliegue en AWS — SST Kotoduo
+
+Para la presentación del 11-12-2026. Cuenta AWS Academy (Learner Lab, sin roles IAM propios),
+región **us-east-1**. Todo lo creado queda etiquetado `Proyecto=sst-kotoduo` (ver
+`infra/aws/RECURSOS.md` para la lista completa, sin secretos).
+
+## 1. Arquitectura
+
+```mermaid
+flowchart LR
+    Usuario[Navegador] -->|HTTPS, X-Origin-Verify| APIGW[API Gateway HTTP API<br/>límite de tasa]
+    APIGW -->|HTTP, con el mismo encabezado| Nginx[Nginx<br/>EC2 sst-kotoduo-backend<br/>80 → 127.0.0.1:3000]
+    Nginx --> Node[Node.js 24 / Express 5<br/>127.0.0.1:3000<br/>systemd: sst-kotoduo.service]
+    Node -->|TLS, verify-full| RDS[(RDS PostgreSQL 16<br/>sst-kotoduo-db, privada)]
+    Node --> Mongo[(MongoDB 8 propio<br/>127.0.0.1:27027, con --auth<br/>systemd: mongodb-sst.service)]
+    Timer[systemd timers<br/>respaldo diario / prueba mensual] -->|pg_dump + mongodump| S3[(S3 sst-kotoduo-respaldos-7x4k2<br/>privado, versionado)]
+    Timer -.->|aws s3 cp, rol de la instancia| S3
+```
+
+API Gateway todavía no existe (lo crea el equipo a mano); hasta entonces, la verificación de
+extremo a extremo se hace directo contra la IP elástica de la EC2, agregando a mano el encabezado
+`X-Origin-Verify` (el mismo que usará API Gateway cuando exista).
+
+## 2. Recursos
+
+Ver `infra/aws/RECURSOS.md` (IDs, nombres, región; sin secretos). Resumen:
+
+- EC2 `sst-kotoduo-backend` (`i-02b5d0912dff0f097`), Ubuntu 24.04, **t3.small**, IP elástica `18.211.57.43`.
+- RDS PostgreSQL 16.16 `sst-kotoduo-db` (privada, cifrada, un solo AZ).
+- S3 `sst-kotoduo-respaldos-7x4k2` (privado, versionado).
+- MongoDB 8 propio dentro de la EC2 (no es un recurso de AWS aparte).
+
+## 3. Decisiones y por qué
+
+| Decisión | Por qué |
+|---|---|
+| **t3.small, no t3.micro.** | MongoDB (con `--auth`) y Node.js juntos necesitan más de 1 GiB de RAM; t3.micro (1 GiB) no alcanza de forma estable. t3.small tiene 2 GiB. Costo aproximado: unos **US$ 15/mes** on-demand (o unos **US$ 0,02/hora**, ~US$ 0,5/día si solo se enciende para la demostración), más la RDS `db.t4g.micro`/`db.t3.micro` (unos US$ 12/mes) y S3 (céntimos). En Free Tier (cuenta nueva) la RDS puede salir gratis; en Learner Lab se paga con los créditos del laboratorio, no con una tarjeta. |
+| **Límite de archivo: 15 MB → 9 MB en AWS (`SST_ARCHIVO_MAX_MB`).** | API Gateway HTTP API rechaza cuerpos de más de 10 MB; con la codificación base64 (+33 %) y margen, 9 MB de archivo real es el máximo seguro. Configurable con una variable de entorno, no un cambio de código (ver `src/dominio/archivosDiseno.js`, `src/modulos/catalogos/servicioCatalogos.js`, `web/js/pantallas/diseno.js`). |
+| **MongoDB autogestionado en la misma EC2, no Atlas/DocumentDB.** | El proyecto ya usa GridFS tal cual; migrar a un servicio gestionado implicaba más tiempo del que queda antes del 11-12-2026. Ver sección 5 (mejora futura). |
+| **Sin NAT Gateway, sin Multi-AZ.** | Cobran de más y esta es una demostración de corta duración, no un ambiente productivo real. La EC2 tiene IP elástica propia (no necesita NAT); la RDS es privada pero de un solo AZ. |
+| **Secretos en `/etc/sst-kotoduo/.env` (600, dueño `sst`), no en Parameter Store.** | La cuenta Academy no permite crear roles IAM nuevos para que la EC2 lea Parameter Store con permisos propios; el archivo local con permisos restringidos es la alternativa que describe la guía del docente. |
+| **`SST_TRUST_PROXY` configurable, apagado por defecto.** | Nginx y (después) API Gateway agregan `X-Forwarded-For`; sin confiar expresamente en el proxy, cualquiera podría falsear su IP y saltarse el límite de intentos. En desarrollo local, sin proxy, queda apagado. |
+| **`X-Origin-Verify` en Nginx.** | Evita que alguien le pegue directo a la IP de la EC2 saltándose API Gateway (y su límite de tasa) una vez que exista. El secreto se genera en el servidor, nunca se imprime ni se sube al repositorio. |
+
+## 4. Cómo conectarse y reiniciar servicios
+
+```bash
+ssh -i sst-kotoduo-key.pem ubuntu@18.211.57.43
+
+# Estado
+sudo systemctl status sst-kotoduo mongodb-sst nginx
+
+# Reiniciar la aplicación (por ejemplo, tras cambiar /etc/sst-kotoduo/.env)
+sudo systemctl restart sst-kotoduo
+
+# Reiniciar MongoDB propio
+sudo systemctl restart mongodb-sst
+
+# Ver registros de la aplicación
+sudo journalctl -u sst-kotoduo -n 100 --no-pager
+```
+
+Desplegar un cambio de código nuevo (desde Windows, en la raíz del repositorio):
+
+```powershell
+.\infra\aws\desplegar-codigo.ps1
+ssh -i $env:USERPROFILE\Downloads\sst-kotoduo-key.pem ubuntu@18.211.57.43 "sudo systemctl restart sst-kotoduo"
+```
+
+## 5. Límites conocidos y mejoras futuras (no se hacen ahora)
+
+- **Límite de 9 MB por archivo** (API Gateway HTTP): documentado arriba; mensaje visible en la pantalla de "Enviar propuesta" cuando corresponde.
+- **GridFS en vez de S3 para los PDF de diseño.** Hoy los archivos de diseño viven en GridFS (MongoDB), igual que en desarrollo local. Migrarlos a S3 (con MongoDB solo guardando la referencia) evitaría que el tamaño de los PDF presione la RAM de la instancia y simplificaría el respaldo, pero implica cambiar `src/dominio/archivosDiseno.js`, `src/modulos/disenos/servicioDisenos.js` y las pruebas que comparan el archivo byte a byte — fuera de alcance antes del 11-12-2026. Queda para una sesión futura.
+- **MongoDB autogestionado, una sola EC2, RDS de un solo AZ, sin WAF.** Riesgos estructurales aceptados para esta demostración; ver `docs/VULNERABILIDADES_CONOCIDAS.md`.
+
+## 6. Estado al cierre de esta sesión (04-12-2026)
+
+Bloqueado: la base `sst_kotoduo` y los roles de aplicación en RDS todavía no se crearon (falta la
+contraseña del usuario maestro `sst_maestro`, que no se pide ni se imprime en estas sesiones). Por
+eso `sst-kotoduo.service` está instalado y habilitado pero **sin iniciar**, y los timers de
+respaldo están instalados pero **sin habilitar**. Lo demás (red, Nginx, MongoDB propio, código
+desplegado, dependencias instaladas) ya funciona. Ver `docs/BITACORA_DE_SESIONES.md` para el
+detalle completo de esta sesión.

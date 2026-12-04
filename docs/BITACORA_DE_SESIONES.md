@@ -5,6 +5,65 @@ No se borran entradas anteriores aunque algo se corrija después.
 
 ---
 
+## 04-12-2026 (sesión 2) — Despliegue en AWS por SSH: servidor preparado, RDS bloqueado por la contraseña
+
+- **Participantes:** Catalina Quezada, Génesis Quezada y Malia Cabrera (según la instrucción de la sesión).
+- **Objetivo:** configurar por SSH el servidor EC2 ya creado a mano (`sst-kotoduo-backend`,
+  `i-02b5d0912dff0f097`), dejando Nginx, MongoDB propio y el código desplegados, y preparar (sin
+  ejecutar todavía) la creación de la base y los roles en RDS.
+- **Diagnóstico:** `aws --version` sigue sin estar instalado localmente (no hacía falta esta vez: el
+  trabajo es por SSH, no por el CLI de AWS). SSH con la llave del proyecto funcionó de inmediato
+  (Ubuntu 24.04.5, acceso con `sudo` sin contraseña). **Bloqueo real:** `$env:SST_RDS_CLAVE_MAESTRA`
+  no estaba definida en esta sesión de PowerShell (el equipo debía definirla antes de abrir Claude
+  Code); nunca se pidió ni se intentó adivinar.
+- **Qué se hizo:**
+  - **Código local (con pruebas, 108/108 en verde):** `SST_PG_SSL`/`SST_PG_CA` para TLS
+    `sslmode=verify-full` contra RDS (`src/db/postgres.js`); `SST_TRUST_PROXY` configurable y
+    apagado por defecto, en vez del `trust proxy` fijo que había antes (`src/app.js`); el servidor
+    ahora escucha solo en `127.0.0.1` (`src/servidor.js`); `scripts/db/crear-base-postgres.js`
+    acepta `SST_PG_ADMIN_USUARIO` (en RDS el usuario maestro no es "postgres") y TLS;
+    `scripts/respaldo/respaldar.js` sube los respaldos a S3 con `aws s3 cp` cuando existe
+    `SST_RESPALDO_S3`. `npm audit` encontró 1 vulnerabilidad **crítica** real (`cross-spawn`, vía
+    `argon2`→`cross-env`) al instalar en el servidor; corregida con `npm audit fix` (sin romper
+    nada). Quedan 21 moderadas en `devDependencies` (`jest`/`autocannon`), sin corregir a propósito
+    porque exigen versión mayor y nunca llegan al servidor — documentadas en
+    `docs/VULNERABILIDADES_CONOCIDAS.md`.
+  - **Defecto real encontrado y corregido:** `git archive` en Windows convertía LF a CRLF al
+    exportar `infra/aws/*.sh` y los `.timer`/`.service`, aunque el blob guardado en git ya era LF;
+    rompía los scripts en bash en el servidor (`set: pipefail: invalid option name`). Se corrigió
+    con `.gitattributes` (`eol=lf`) y se verificó exportando de nuevo antes de continuar.
+  - **Servidor real, ejecutado y verificado:** Node 24.23.0, Nginx 1.24.0, PostgreSQL client 16.15,
+    MongoDB 8.0.38 + Database Tools 100.20.1, AWS CLI 2.43.2 instalados
+    (`infra/aws/servidor-preparar.sh`); usuario de servicio `sst`, `/opt/sst-kotoduo`,
+    `/etc/sst-kotoduo`. MongoDB propio activo solo en `127.0.0.1:27027` con `--auth`
+    (`mongodb-sst.service`), con sus tres usuarios ya creados (`sst_admin`, `sst_app`,
+    `sst_pruebas`). Código desplegado con `git archive` por SSH (`infra/aws/desplegar-codigo.ps1`,
+    sin GitHub) y `npm ci --omit=dev`. Nginx como proxy inverso con el control `X-Origin-Verify`
+    (`infra/aws/nginx-configurar.sh`): confirmado que sin la cabecera correcta responde 403.
+    `/etc/sst-kotoduo/.env` ya tiene `SST_MONGO_*`, `SST_JWT_SECRETO` y `SST_MFA_CLAVE` (generados en
+    el servidor, nunca mostrados). Confirmada la conectividad TCP al puerto 5432 de RDS desde la
+    EC2 (sin la contraseña: solo se probó que la red llega).
+  - **Bloqueado:** crear la base `sst_kotoduo` y los roles en RDS (`infra/aws/configurar-bases.sh`,
+    listo pero no ejecutado), por lo que `sst-kotoduo.service` está instalado y habilitado pero sin
+    iniciar, y los timers de respaldo instalados pero sin habilitar. El Paso 6 (verificación de
+    extremo a extremo con Playwright) tampoco se pudo hacer: necesita la aplicación corriendo.
+  - **Documentación:** `docs/DESPLIEGUE_AWS.md` (nuevo, diagrama Mermaid, decisiones, costos,
+    conexión), `infra/aws/RECURSOS.md` (nuevo), `docs/VULNERABILIDADES_CONOCIDAS.md` ampliado,
+    `docs/PLAN_DE_MANTENCION.md` (tareas 1 y 7: estado real en AWS, sin marcarlas "Existe" sin que
+    funcionen), README con un enlace a lo anterior.
+  - Copias locales fuera del repositorio, con permisos restringidos al usuario actual, nunca
+    mostradas en esta conversación: `%USERPROFILE%\sst-origen.txt` (secreto de `X-Origin-Verify`) y
+    `%USERPROFILE%\sst-claves-servidor.txt` (`SST_JWT_SECRETO` y `SST_MFA_CLAVE` del servidor).
+- **Decisión:** no se forzó la contraseña de RDS por ninguna vía (ni se pidió en el chat, ni se leyó
+  de un lugar donde pudiera haber quedado escrita). Se avanzó con todo lo que no depende de ella.
+- **Pendiente para la próxima sesión:** definir `$env:SST_RDS_CLAVE_MAESTRA` en la misma terminal
+  donde se abra Claude Code y ejecutar `infra/aws/configurar-bases.sh` (contraseña por entrada
+  estándar); después, iniciar `sst-kotoduo.service`, habilitar los timers de respaldo, actualizar
+  `SST_URL_BASE` cuando exista la URL de API Gateway, y recién ahí el Paso 6 (verificación E2E) y la
+  Fase 3 de accesibilidad con `@axe-core/playwright` contra el sistema ya desplegado.
+
+---
+
 ## 04-12-2026 — Despliegue en AWS (en curso): diagnóstico, login de demostración y tamaño de archivo configurable
 
 - **Participantes:** Catalina Quezada, Génesis Quezada y Malia Cabrera (según la instrucción de la sesión).

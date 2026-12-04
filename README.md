@@ -106,6 +106,12 @@ schtasks /change /tn "SST Kotoduo - MongoDB" /disable   # desactivarla
 schtasks /delete /tn "SST Kotoduo - MongoDB" /f   # borrarla
 ```
 
+## Despliegue en AWS
+
+Para la presentación del 11-12-2026 el sistema también corre en AWS (EC2 + RDS PostgreSQL + S3,
+detrás de Nginx). Ver `docs/DESPLIEGUE_AWS.md` (arquitectura, decisiones, cómo conectarse y
+reiniciar servicios), `infra/aws/RECURSOS.md` (recursos creados) y `docs/VULNERABILIDADES_CONOCIDAS.md`.
+
 ## Estructura
 
 - `src/db`: esquema, datos base y conexión a ambas bases
