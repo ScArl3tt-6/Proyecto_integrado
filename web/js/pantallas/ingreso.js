@@ -247,6 +247,27 @@ export function renderIngreso(main, irA) {
     contenedorAviso.appendChild(aviso('info', mensaje));
   }
 
+  // Login de demostración (prompt AWS, 04-12-2026): solo existe si el servidor tiene
+  // SST_MODO_DEMO=1 (si no, /api/demo/cuentas responde 404 y aquí no se muestra nada). Un botón
+  // rellena correo y contraseña; la persona igual debe presionar "Ingresar", como pidió el docente.
+  const contenedorDemo = el('div', { class: 'seccion-demo' });
+  api.get('/demo/cuentas').then((cuentas) => {
+    if (!Array.isArray(cuentas) || !cuentas.length) return;
+    const botones = cuentas.map((c) => {
+      const boton = el('button', { type: 'button', class: 'boton boton-secundario' }, c.etiqueta);
+      boton.addEventListener('click', () => {
+        limpiarErroresCampo();
+        vaciar(contenedorAviso);
+        campoCorreo.value = c.correo;
+        campoContrasena.value = c.contrasena;
+        campoContrasena.focus();
+      });
+      return boton;
+    });
+    contenedorDemo.appendChild(aviso('info', 'MODO DEMOSTRACIÓN: estos botones solo existen para la presentación, nunca en un uso real.'));
+    contenedorDemo.appendChild(el('div', { class: 'filtros-lista', role: 'group', 'aria-label': 'Cuentas de demostración' }, ...botones));
+  }).catch(() => { /* 404 (apagado) o 503 (sin sembrar todavía): no se muestra nada */ });
+
   main.appendChild(
     el('section', { class: 'pantalla-ingreso' },
       el('div', { class: 'tarjeta tarjeta-ingreso' },
@@ -254,6 +275,7 @@ export function renderIngreso(main, irA) {
         el('p', { class: 'subtitulo' }, 'Ingresa con tu cuenta de la empresa.'),
         form,
         formMfa,
+        contenedorDemo,
       ),
     ),
   );

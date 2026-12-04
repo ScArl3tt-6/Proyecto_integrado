@@ -9,7 +9,9 @@ const CABECERAS_FIRMA = {
   'image/png': [0x89, 0x50, 0x4e, 0x47],
   'image/jpeg': [0xff, 0xd8, 0xff],
 };
-const TAMANO_MAXIMO = 15 * 1024 * 1024;
+// Valor de respaldo mientras no responde GET /catalogos (ver archivoMaxMb más abajo); el límite
+// real y configurable del servidor (15 MB por defecto, 9 en AWS) se aplica apenas llega esa respuesta.
+const TAMANO_MAXIMO_POR_DEFECTO = 15 * 1024 * 1024;
 
 // Punto 2 de la revisión del equipo (20-11-2026, segunda vuelta): "Todos" muestra las cuatro
 // secciones naturales de la bandeja; los otros cinco acotan a una sola. "Rechazados" es un recorte
@@ -174,14 +176,17 @@ function leerArchivoBase64(archivo) {
   });
 }
 
-function archivoValido(archivo) {
+function archivoValido(archivo, tamanoMaximoBytes) {
   if (archivo.type === 'image/svg+xml') return 'No se aceptan archivos SVG.';
   if (!CABECERAS_FIRMA[archivo.type]) return 'Solo se aceptan archivos PDF, PNG o JPG.';
-  if (archivo.size > TAMANO_MAXIMO) return 'El archivo supera los 15 MB permitidos.';
+  if (archivo.size > tamanoMaximoBytes) return `El archivo supera los ${Math.round(tamanoMaximoBytes / (1024 * 1024))} MB permitidos.`;
   return null;
 }
 
 export function renderEnviarPropuesta(main, sesion, codigo, irA) {
+  // Límite real del servidor (15 MB por defecto, 9 en AWS): mientras no responde /catalogos se usa
+  // el valor por defecto, igual que ya hacía siempre el servidor antes de esta variable.
+  let archivoMaxBytes = TAMANO_MAXIMO_POR_DEFECTO;
   const contenedorAviso = el('div');
   // El botón nativo del selector de archivos no se puede traducir ni pintar con el estilo de la
   // app (su texto, "Choose Files" en este navegador, lo pone el propio sistema operativo, igual
@@ -207,11 +212,17 @@ export function renderEnviarPropuesta(main, sesion, codigo, irA) {
   const campoColores = el('input', { id: 'colores', type: 'text', maxlength: 200, placeholder: 'Ej.: morado, azul (separados por coma)' });
   const campoComentario = el('input', { id: 'comentario', type: 'text', maxlength: 500 });
   const boton = el('button', { type: 'submit', class: 'boton boton-primario' }, 'Enviar propuesta');
+  const etiquetaArchivos = etiquetaCampo('Archivos (PDF, PNG o JPG, hasta 15 MB)', { for: 'archivos' });
+  api.get('/catalogos').then((catalogos) => {
+    if (!catalogos.archivoMaxMb) return;
+    archivoMaxBytes = catalogos.archivoMaxMb * 1024 * 1024;
+    etiquetaArchivos.textContent = `Archivos (PDF, PNG o JPG, hasta ${catalogos.archivoMaxMb} MB)`;
+  }).catch(() => { /* se mantiene el valor por defecto de 15 MB */ });
 
   const form = el('form', { novalidate: true },
     contenedorAviso,
     el('div', { class: 'campo' },
-      etiquetaCampo('Archivos (PDF, PNG o JPG, hasta 15 MB)', { for: 'archivos' }),
+      etiquetaArchivos,
       el('div', { class: 'campo-archivo' }, botonElegirArchivos, nombreArchivos),
       campoArchivos,
       errorArchivos,
@@ -245,7 +256,7 @@ export function renderEnviarPropuesta(main, sesion, codigo, irA) {
       return;
     }
     for (const archivo of archivos) {
-      const error = archivoValido(archivo);
+      const error = archivoValido(archivo, archivoMaxBytes);
       if (error) return mostrar('error', `"${archivo.name}": ${error}`);
     }
     // HM-01 (Informe 3 / pruebas manuales, 21-11-2026): mismo control que el servidor, en los 5

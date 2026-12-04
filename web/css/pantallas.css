@@ -10,6 +10,10 @@
 .tarjeta-ingreso { width: 100%; max-width: 380px; }
 .tarjeta-ingreso h1 { font-size: var(--texto-20); margin-bottom: 4px; }
 .tarjeta-ingreso .subtitulo { color: var(--color-texto-secundario); margin-bottom: var(--espacio-3); font-size: var(--texto-14); }
+/* Login de demostración (SST_MODO_DEMO): vacía y sin margen cuando no hay cuentas que mostrar. */
+.seccion-demo:empty { margin: 0; }
+.seccion-demo:not(:empty) { margin-top: var(--espacio-3); }
+.seccion-demo .filtros-lista { flex-wrap: wrap; }
 
 .seccion-cuenta { max-width: 480px; }
 /* La regla general "* + h2" (base.css) no alcanza al título de "Verificación en dos pasos": queda

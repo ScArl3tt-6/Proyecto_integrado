@@ -4,13 +4,19 @@ const { z } = require('zod');
 const { autorizar, validar } = require('../../middleware/seguridad');
 const { SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS } = require('../../dominio/textoSeguro');
 
-// 20 971 520 = 15 MB (TAMANO_MAXIMO en src/dominio/archivosDiseno.js) codificados en base64.
-// El tamaño ya no lo declara el cliente: se mide del contenido real recibido (Fase 1, GridFS).
-const esquemaArchivo = z.strictObject({
-  nombre: z.string().min(1).max(100),
-  tipoMime: z.string().max(50),
-  contenidoBase64: z.base64().max(20_971_520),
-});
+// El tamaño ya no lo declara el cliente: se mide del contenido real recibido (Fase 1, GridFS). Este
+// esquema solo acota el texto base64 de subida (4/3 del binario, redondeado hacia arriba) para que
+// una solicitud desproporcionada ni siquiera llegue a decodificarse; el límite real y configurable
+// (entorno.archivoMaxMb, 15 por defecto, 9 en AWS) se vuelve a comprobar sobre el binario real en
+// src/dominio/archivosDiseno.js.
+function construirEsquemaArchivo(archivoMaxMb) {
+  const maximoBase64 = Math.ceil(archivoMaxMb * 1024 * 1024 * 4 / 3);
+  return z.strictObject({
+    nombre: z.string().min(1).max(100),
+    tipoMime: z.string().max(50),
+    contenidoBase64: z.base64().max(maximoBase64),
+  });
+}
 // HM-01: cada valor de "especificaciones" (texto suelto o lista de textos) pasa por el mismo
 // control que el resto de los campos libres, no solo la clave fija que ya usa el formulario.
 const esquemaEspecificaciones = z.record(
@@ -21,11 +27,13 @@ const esquemaEspecificaciones = z.record(
     z.array(z.string().max(60).regex(SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS)).max(20),
   ]),
 ).optional();
-const esquemaPropuesta = z.strictObject({
-  archivos: z.array(esquemaArchivo).min(1).max(10),
-  especificaciones: esquemaEspecificaciones,
-  comentario: z.string().trim().max(500).regex(SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS).optional(),
-});
+function construirEsquemaPropuesta(archivoMaxMb) {
+  return z.strictObject({
+    archivos: z.array(construirEsquemaArchivo(archivoMaxMb)).min(1).max(10),
+    especificaciones: esquemaEspecificaciones,
+    comentario: z.string().trim().max(500).regex(SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS).optional(),
+  });
+}
 const esquemaDecision = z.strictObject({
   decision: z.enum(['APROBADO', 'RECHAZADO']),
   motivo: z.string().trim().min(5).max(300).regex(SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS).optional(),
@@ -38,8 +46,9 @@ const esquemaPendientes = z.strictObject({
   limite: z.coerce.number().int().min(1).max(50).default(20),
 });
 
-function rutasDisenos({ disenos }) {
+function rutasDisenos({ disenos, entorno }) {
   const r = express.Router();
+  const esquemaPropuesta = construirEsquemaPropuesta(entorno?.archivoMaxMb || 15);
 
   r.post('/trabajos/:codigo', autorizar('DISENO_ENVIAR'),
     validar(z.strictObject({ codigo: z.string().regex(/^KT-\d{4}-\d{4}$/) }), 'params'), validar(esquemaPropuesta),

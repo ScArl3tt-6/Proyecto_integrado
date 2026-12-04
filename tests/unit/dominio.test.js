@@ -2,8 +2,10 @@
 const { puedeTransitar, validarTransicion, etapaVigente, siguienteEtapa, estaAtrasado } = require('../../src/dominio/flujoTrabajo');
 const { validarContrasena } = require('../../src/dominio/politicaContrasena');
 const { tienePermiso } = require('../../src/dominio/permisos');
-const { validarArchivoDiseno } = require('../../src/dominio/archivosDiseno');
+const { crearValidadorArchivoDiseno } = require('../../src/dominio/archivosDiseno');
 const { CABECERAS } = require('../contexto');
+
+const validarArchivoDiseno = crearValidadorArchivoDiseno();
 
 describe('Pruebas unitarias - flujo del trabajo', () => {
   test('CP-01 permite las transiciones definidas en el flujo', () => {
@@ -75,5 +77,15 @@ describe('Pruebas unitarias - seguridad del dominio', () => {
     expect(validarArchivoDiseno({ ...base, nombre: '#foto #1 (diseño) & boceto.pdf' }).valido).toBe(true);
     expect(validarArchivoDiseno({ ...base, nombre: 'ruta/con/barra.pdf' }).valido).toBe(false);
     expect(validarArchivoDiseno({ ...base, nombre: 'ruta\\con\\barra.pdf' }).valido).toBe(false);
+  });
+
+  test('el tamaño máximo es configurable (despliegue en AWS: 9 MB en vez de los 15 MB por defecto)', () => {
+    const base = { nombre: 'polera_club.pdf', tipoMime: 'application/pdf', cabeceraBase64: CABECERAS.pdf };
+    const validar9Mb = crearValidadorArchivoDiseno(9 * 1024 * 1024);
+    expect(validar9Mb({ ...base, tamanoBytes: 8 * 1024 * 1024 }).valido).toBe(true);
+    expect(validar9Mb({ ...base, tamanoBytes: 10 * 1024 * 1024 }).valido).toBe(false);
+    // El mismo archivo de 10 MB sí pasa con el límite por defecto (15 MB): confirma que no quedó
+    // ningún resto del límite fijo anterior.
+    expect(validarArchivoDiseno({ ...base, tamanoBytes: 10 * 1024 * 1024 }).valido).toBe(true);
   });
 });

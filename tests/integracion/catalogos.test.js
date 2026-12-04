@@ -14,6 +14,7 @@ describe('Catálogos de referencia', () => {
     expect(res.body.tipos).toEqual(expect.arrayContaining([expect.objectContaining({ nombre: 'Bordado' })]));
     expect(res.body.areas).toEqual(expect.arrayContaining([expect.objectContaining({ nombre: 'Ventas' })]));
     expect(res.body.materiales).toEqual(expect.arrayContaining([expect.objectContaining({ nombre: 'Hilo de bordar poliéster', unidad: 'cono' })]));
+    expect(res.body.archivoMaxMb).toBe(15); // despliegue en AWS (04-12-2026): configurable vía SST_ARCHIVO_MAX_MB
 
     const sinSesion = await request(ctx.app).get('/api/catalogos');
     expect(sinSesion.status).toBe(401);

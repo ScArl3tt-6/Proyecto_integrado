@@ -1,4 +1,5 @@
 'use strict';
+const path = require('node:path');
 
 // Los secretos se leen solo desde variables de entorno; nunca se escriben en el código.
 function requerida(nombre) {
@@ -36,6 +37,13 @@ function cargarEntorno() {
     limiteGeneral: Number(process.env.SST_LIMITE_GENERAL || 600), // solicitudes por minuto y por IP
     intentosMaximos: 5,
     minutosBloqueo: 15,
+    // Login de demostración (prompt AWS, 04-12-2026): apagado por defecto a propósito, para que una
+    // instalación real nunca lo tenga encendido sin darse cuenta. Ver src/modulos/demo/rutasDemo.js.
+    modoDemo: process.env.SST_MODO_DEMO === '1',
+    archivoCredencialesDemo: process.env.SST_ARCHIVO_CREDENCIALES_DEMO || path.join(__dirname, '..', '..', '.demo-credenciales.txt'),
+    // Despliegue en AWS (04-12-2026): API Gateway HTTP rechaza cuerpos de más de 10 MB; en la nube
+    // esta variable se fija en 9. Local y en el demo de un solo servidor, 15 (el de siempre).
+    archivoMaxMb: Number(process.env.SST_ARCHIVO_MAX_MB || 15),
   });
 }
 

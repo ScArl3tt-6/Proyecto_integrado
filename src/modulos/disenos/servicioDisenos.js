@@ -3,7 +3,7 @@ const crypto = require('node:crypto');
 const { ObjectId, GridFSBucket } = require('mongodb');
 const { ErrorNegocio } = require('../../dominio/errores');
 const { validarTransicion } = require('../../dominio/flujoTrabajo');
-const { validarArchivoDiseno } = require('../../dominio/archivosDiseno');
+const { crearValidadorArchivoDiseno, TAMANO_MAXIMO_POR_DEFECTO } = require('../../dominio/archivosDiseno');
 
 // Sube el contenido ya validado a GridFS y devuelve el ObjectId real del archivo guardado.
 function subirArchivo(bucket, nombre, tipoMime, contenido, trabajoCodigo) {
@@ -15,9 +15,11 @@ function subirArchivo(bucket, nombre, tipoMime, contenido, trabajoCodigo) {
   });
 }
 
-function crearServicioDisenos({ pg, mongoDb, bitacora }) {
+function crearServicioDisenos({ pg, mongoDb, bitacora, entorno }) {
   const propuestas = mongoDb.collection('propuestas_diseno');
   const bucket = new GridFSBucket(mongoDb, { bucketName: 'disenos' });
+  const tamanoMaximoBytes = entorno?.archivoMaxMb ? entorno.archivoMaxMb * 1024 * 1024 : TAMANO_MAXIMO_POR_DEFECTO;
+  const validarArchivoDiseno = crearValidadorArchivoDiseno(tamanoMaximoBytes);
 
   // HU-02 / RF-02: registrar propuesta. El archivo real se guarda en GridFS (bucket "disenos");
   // sus metadatos en MongoDB; la versión y el estado del trabajo, en PostgreSQL.

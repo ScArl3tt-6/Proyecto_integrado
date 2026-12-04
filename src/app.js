@@ -17,6 +17,7 @@ const { rutasTrabajos } = require('./modulos/trabajos/rutasTrabajos');
 const { rutasDisenos } = require('./modulos/disenos/rutasDisenos');
 const { rutasUsuarios, rutasAuditoria } = require('./modulos/usuarios/rutasUsuarios');
 const { rutasCatalogos } = require('./modulos/catalogos/rutasCatalogos');
+const { rutasDemo } = require('./modulos/demo/rutasDemo');
 const { VERSION } = require('./version');
 
 function crearApp({ entorno, pg, mongoDb, registro = console }) {
@@ -26,10 +27,10 @@ function crearApp({ entorno, pg, mongoDb, registro = console }) {
     bitacora,
     autenticacion,
     trabajos: crearServicioTrabajos({ pg, bitacora }),
-    disenos: crearServicioDisenos({ pg, mongoDb, bitacora }),
+    disenos: crearServicioDisenos({ pg, mongoDb, bitacora, entorno }),
     panel: crearServicioPanel({ pg }),
     usuarios: crearServicioUsuarios({ pg, bitacora, autenticacion, entorno }),
-    catalogos: crearServicioCatalogos({ pg }),
+    catalogos: crearServicioCatalogos({ pg, entorno }),
   };
 
   const app = express();
@@ -56,17 +57,20 @@ function crearApp({ entorno, pg, mongoDb, registro = console }) {
   app.use(cookieParser());
 
   const sesion = autenticar({ entorno, pg, bitacora });
-  // Diseños sube archivos reales en base64 (hasta 15 MB cada uno, ver TAMANO_MAXIMO): necesita un
-  // límite de cuerpo mayor que el resto de la API. Se monta ANTES del express.json() genérico de
+  // Diseños sube archivos reales en base64 (hasta entorno.archivoMaxMb cada uno, 15 MB por
+  // defecto, 9 MB en AWS por el límite de API Gateway: ver src/dominio/archivosDiseno.js): necesita
+  // un límite de cuerpo mayor que el resto de la API. Se monta ANTES del express.json() genérico de
   // abajo para que ese límite más chico no intercepte primero la solicitud (Express ya no vuelve
   // a parsear un cuerpo que otro express.json() anterior marcó como leído).
-  app.use('/api/disenos', sesion, verificarCsrf, express.json({ limit: '65mb' }), rutasDisenos(servicios));
+  app.use('/api/disenos', sesion, verificarCsrf, express.json({ limit: '65mb' }), rutasDisenos({ ...servicios, entorno }));
   app.use(express.json({ limit: '100kb' }));
   app.use('/api/auth', rutasAutenticacion({ autenticacion, entorno, autenticar: sesion, verificarCsrf, usuarios: servicios.usuarios }));
   app.use('/api/trabajos', sesion, verificarCsrf, rutasTrabajos(servicios));
   app.use('/api/usuarios', sesion, verificarCsrf, rutasUsuarios(servicios));
   app.use('/api/auditoria', sesion, verificarCsrf, rutasAuditoria(servicios));
   app.use('/api/catalogos', sesion, rutasCatalogos(servicios));
+  // Sin "sesion" a propósito: se usa antes de ingresar, desde la propia pantalla de ingreso.
+  app.use('/api/demo', rutasDemo({ pg, entorno }));
   app.get('/api/panel', sesion, autorizar('PANEL_VER'), async (req, res) => res.json(await servicios.panel.resumen()));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Recurso no encontrado' }));

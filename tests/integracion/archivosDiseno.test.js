@@ -88,3 +88,41 @@ describe('Pruebas de integración - archivo real de una propuesta de diseño en 
     expect(res.body.error).toMatch(/recarga esta página/);
   });
 });
+
+// Despliegue en AWS (04-12-2026): API Gateway HTTP rechaza cuerpos de más de 10 MB, así que en la
+// nube SST_ARCHIVO_MAX_MB baja de 15 a 9. Contexto propio con un límite chico para que la prueba
+// sea rápida (no hace falta subir 9 MB de verdad para probar la configurabilidad).
+describe('archivoMaxMb configurable (src/dominio/archivosDiseno.js, src/modulos/disenos/rutasDisenos.js)', () => {
+  test('un archivo que supera el límite configurado se rechaza, aunque esté bajo los 15 MB por defecto', async () => {
+    const ctxChico = await crearContexto({ entornoExtra: { archivoMaxMb: 1 } });
+    try {
+      const jorge = await ctxChico.iniciarSesion('jorge');
+      const valentina = await ctxChico.iniciarSesion('valentina');
+      const { body: trabajo } = await jorge.post('/api/trabajos', {
+        idTipo: 1, descripcion: 'Prueba de límite de tamaño configurable', cantidad: 1, fechaCompromiso: fechaEnDias(10),
+      });
+      await valentina.post(`/api/trabajos/${trabajo.codigo}/tomar-diseno`);
+
+      const firmaPdf = Buffer.from([0x25, 0x50, 0x44, 0x46]);
+      const contenido = Buffer.concat([firmaPdf, Buffer.alloc(2 * 1024 * 1024)]); // 2 MB > 1 MB configurado
+      const res = await valentina.post(`/api/disenos/trabajos/${trabajo.codigo}`, {
+        archivos: [{ nombre: 'grande.pdf', tipoMime: 'application/pdf', contenidoBase64: contenido.toString('base64') }],
+      });
+      expect(res.status).toBe(400);
+    } finally {
+      await ctxChico.cerrar();
+    }
+  });
+
+  test('GET /api/catalogos informa el límite configurado, para que la pantalla lo muestre y lo valide', async () => {
+    const ctxChico = await crearContexto({ entornoExtra: { archivoMaxMb: 9 } });
+    try {
+      const jorge = await ctxChico.iniciarSesion('jorge');
+      const res = await jorge.get('/api/catalogos');
+      expect(res.status).toBe(200);
+      expect(res.body.archivoMaxMb).toBe(9);
+    } finally {
+      await ctxChico.cerrar();
+    }
+  });
+});
