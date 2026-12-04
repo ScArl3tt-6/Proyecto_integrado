@@ -1,0 +1,3 @@
+No ejecutado: "gitleaks" no está disponible en el PATH de esta máquina (verificado con
+"command -v gitleaks" el 04-12-2026). No se instaló para no desviarse del alcance de esta sesión
+(despliegue en AWS); queda pendiente para una sesión futura.
