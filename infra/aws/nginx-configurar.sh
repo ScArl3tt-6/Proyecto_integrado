@@ -44,7 +44,13 @@ server {
         proxy_pass http://127.0.0.1:3000;
         proxy_set_header Host $host;
         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
-        proxy_set_header X-Forwarded-Proto $scheme;
+        # "https" fijo, no $scheme: esta ubicación solo se alcanza DESPUÉS del include de arriba
+        # (si no vino el secreto correcto, ya se respondió 403 antes de llegar aquí), y la única
+        # entrada pública real es la URL de API Gateway, que termina HTTPS hacia el cliente; API
+        # Gateway no reenvía su propio X-Forwarded-Proto a esta integración, así que $scheme (la
+        # conexión API Gateway -> Nginx, que sí es HTTP) daría siempre "http" y rompería la cookie
+        # de sesión "Secure" (ver src/modulos/auth/rutasAutenticacion.js, req.secure).
+        proxy_set_header X-Forwarded-Proto https;
     }
 }
 EOF
