@@ -5,20 +5,26 @@
 // vez, contra la URL pública, con el modo de demostración encendido solo mientras dura la prueba.
 //
 // Variables de entorno (ninguna se imprime):
-//   SST_URL_VERIFICACION   URL base del servidor (por defecto http://18.211.57.43)
-//   SST_ORIGEN_SECRETO     secreto de X-Origin-Verify (léelo de un archivo, nunca lo escribas aquí)
+//   SST_URL_VERIFICACION    URL base a probar (por defecto http://18.211.57.43; con API Gateway
+//                           delante, la URL pública HTTPS)
+//   SST_URL_ORIGEN_DIRECTO  URL del origen (Nginx) para comprobar que sigue exigiendo el secreto
+//                           incluso sin pasar por API Gateway (por defecto http://18.211.57.43)
+//   SST_ORIGEN_SECRETO      secreto de X-Origin-Verify (léelo de un archivo, nunca lo escribas
+//                           aquí). Opcional: si no se da, no se agrega a las solicitudes contra
+//                           SST_URL_VERIFICACION (caso de API Gateway, que lo agrega él mismo en
+//                           su integración); siempre se usa, en cambio, contra SST_URL_ORIGEN_DIRECTO.
 const fs = require('node:fs');
 const path = require('node:path');
 const os = require('node:os');
 const { chromium } = require('playwright');
 
 const URL_BASE = process.env.SST_URL_VERIFICACION || 'http://18.211.57.43';
-const SECRETO_ORIGEN = process.env.SST_ORIGEN_SECRETO;
+const URL_ORIGEN_DIRECTO = process.env.SST_URL_ORIGEN_DIRECTO || 'http://18.211.57.43';
+const SECRETO_ORIGEN = process.env.SST_ORIGEN_SECRETO || null;
 const CARPETA_EVIDENCIA = process.env.SST_CARPETA_EVIDENCIA || path.join(__dirname, '..', 'evidencias', 'aws_2026-12-04');
 
-if (!SECRETO_ORIGEN) {
-  console.error('Falta SST_ORIGEN_SECRETO (pásalo como variable de entorno, nunca lo imprimas).');
-  process.exit(1);
+function encabezadosOrigen() {
+  return SECRETO_ORIGEN ? { 'X-Origin-Verify': SECRETO_ORIGEN } : {};
 }
 
 const resultados = [];
@@ -47,7 +53,7 @@ async function obtenerCuentasDemo(context) {
 }
 
 async function nuevaSesion(browser, { correo, contrasena, viewport }) {
-  const context = await browser.newContext({ extraHTTPHeaders: { 'X-Origin-Verify': SECRETO_ORIGEN }, viewport: viewport || { width: 1280, height: 800 } });
+  const context = await browser.newContext({ extraHTTPHeaders: encabezadosOrigen(), viewport: viewport || { width: 1280, height: 800 } });
   const page = await context.newPage();
   await page.goto(`${URL_BASE}/`);
   await page.getByLabel('Correo').fill(correo);
@@ -62,21 +68,22 @@ async function principal() {
   const browser = await chromium.launch();
 
   try {
-    // 1) Sin el encabezado X-Origin-Verify -> 403
+    // 1) El origen (Nginx) sigue exigiendo el secreto incluso sin pasar por API Gateway
     const ctxSinEncabezado = await browser.newContext();
-    const resSinEncabezado = await ctxSinEncabezado.request.get(`${URL_BASE}/`);
-    registrar('Solicitud sin X-Origin-Verify responde 403', resSinEncabezado.status() === 403, `status=${resSinEncabezado.status()}`);
+    const resSinEncabezado = await ctxSinEncabezado.request.get(`${URL_ORIGEN_DIRECTO}/`);
+    registrar('Origen directo sin X-Origin-Verify responde 403', resSinEncabezado.status() === 403, `status=${resSinEncabezado.status()} (${URL_ORIGEN_DIRECTO})`);
     await ctxSinEncabezado.close();
 
-    // Contexto con el encabezado correcto, para leer las cuentas de demostración
-    const ctxLectura = await browser.newContext({ extraHTTPHeaders: { 'X-Origin-Verify': SECRETO_ORIGEN } });
+    // Contexto para leer las cuentas de demostración (con el secreto solo si se dio uno: ver
+    // encabezadosOrigen; contra API Gateway no hace falta, lo agrega la propia integración)
+    const ctxLectura = await browser.newContext({ extraHTTPHeaders: encabezadosOrigen() });
     const cuentas = await obtenerCuentasDemo(ctxLectura);
     registrar('Lectura de /api/demo/cuentas (modo demo encendido)', Object.keys(cuentas).length === 6, `${Object.keys(cuentas).length} cuentas`);
     await ctxLectura.close();
 
     // 2) Login con clave mala -> mensaje único
     {
-      const context = await browser.newContext({ extraHTTPHeaders: { 'X-Origin-Verify': SECRETO_ORIGEN } });
+      const context = await browser.newContext({ extraHTTPHeaders: encabezadosOrigen() });
       const page = await context.newPage();
       await page.goto(`${URL_BASE}/`);
       await page.getByLabel('Correo').fill(cuentas.Vendedor.correo);
@@ -111,6 +118,17 @@ async function principal() {
       codigo = decodeURIComponent(page.url().split('/trabajos/')[1]);
       registrar('Jorge (Vendedor) crea una solicitud nueva', Boolean(codigo), codigo);
       await page.screenshot({ path: path.join(CARPETA_EVIDENCIA, '02-nueva-solicitud.png') });
+
+      // La cookie de sesión debe quedar "Secure" si y solo si la conexión real es HTTPS (ver
+      // src/modulos/auth/rutasAutenticacion.js, req.secure): contra API Gateway (HTTPS) debe ser
+      // true; contra el origen directo por HTTP debe ser false. Nunca al revés.
+      const cookieAcceso = (await context.cookies()).find((c) => c.name === 'sst_acceso');
+      const esperaSegura = URL_BASE.startsWith('https://');
+      registrar(
+        'La cookie de sesión queda "Secure" según corresponde a la conexión',
+        Boolean(cookieAcceso) && cookieAcceso.secure === esperaSegura,
+        `secure=${cookieAcceso?.secure}, esperado=${esperaSegura}`,
+      );
       await context.close();
     }
 
@@ -189,7 +207,7 @@ async function principal() {
 
     // 7) Vista a 390 px (pantalla de ingreso)
     {
-      const context = await browser.newContext({ extraHTTPHeaders: { 'X-Origin-Verify': SECRETO_ORIGEN }, viewport: { width: 390, height: 844 } });
+      const context = await browser.newContext({ extraHTTPHeaders: encabezadosOrigen(), viewport: { width: 390, height: 844 } });
       const page = await context.newPage();
       await page.goto(`${URL_BASE}/`);
       const visible = await esperarEstado(page.getByRole('heading', { name: 'SST Kotoduo' }), 'visible', 6000);
