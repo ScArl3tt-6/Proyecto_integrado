@@ -5,6 +5,89 @@ No se borran entradas anteriores aunque algo se corrija después.
 
 ---
 
+## 05-12-2026 (sesión 4) — Espera progresiva (DEF-59), modo demostración, Paso 2 en AWS (con DEF-60) y Paso 4 (QA funcional exhaustiva)
+
+- **Participantes:** Catalina Quezada (identidad de git configurada en esta sesión). No se confirmó
+  explícitamente con el resto del equipo quiénes más participaron hoy; si Génesis Quezada o Malia
+  Cabrera también trabajaron en esta sesión, falta agregarlas como coautoras de los commits de hoy.
+- **Objetivo:** ejecutar de punta a punta el encargo de la sesión (encender el modo demostración,
+  verificar los enlaces de Administración, reemplazar el bloqueo fijo de intentos fallidos por una
+  espera progresiva, hacer una revisión funcional exhaustiva de las 10 pantallas en los 5 perfiles
+  contra el servidor real de AWS, y dejar la documentación al día), corrigiendo cualquier defecto
+  real que apareciera en el camino.
+- **Qué se hizo:**
+  - **Espera progresiva por intentos fallidos (DEF-59).** `src/dominio/politicaBloqueo.js` reemplaza
+    el bloqueo fijo (5 intentos → 15 minutos) por una tabla que crece con cada intento: 1, 5, 15, 60,
+    360 y 1440 minutos desde el 3.º al 8.º intento en adelante (tope en 24 horas). El contador nunca
+    se reinicia solo; se reinicia con un ingreso correcto o con un enlace de restablecimiento. El
+    servidor ahora responde 429 con `Retry-After` (en vez de 401) mientras la espera esté vigente,
+    reutilizando la cuenta regresiva que ya existía en la interfaz. Pruebas nuevas en
+    `tests/unit/politicaBloqueo.test.js` y `tests/seguridad/bloqueoProgresivo.test.js` (CP-94 a
+    CP-98); dos pruebas antiguas (CP-68 de MFA, CP-63 de restablecimiento) se corrigieron porque
+    esperaban el código viejo (401) donde ahora corresponde 429.
+  - **Modo demostración (Paso 1).** Se encendió `SST_MODO_DEMO=1` en el servidor real, pensado para
+    quedar así hasta el día de la presentación: **hay que apagarlo con `infra/aws/demo-apagar.sh`
+    el viernes 11-12-2026**. Verificado con Playwright contra la URL pública: los 5 botones de perfil
+    autocompletan correo y contraseña y permiten entrar sin errores de consola.
+  - **Enlaces de Administración (Paso 2) y DEF-60.** Al verificar que Administración puede crear una
+    cuenta y generarle un enlace de primer acceso, la creación de la cuenta falló con
+    `500` contra el servidor real: `scripts/db/crear-base-postgres.js` nunca le había dado permisos a
+    `sst_app` sobre la tabla `restablecimiento_contrasena` (un olvido de la Fase 1, nunca detectado
+    porque las pruebas automáticas corren con el rol dueño del esquema). Se corrigió en el script de
+    creación, en la migración de una base ya existente, con una migración nueva de una sola vez
+    (`scripts/db/corregir-permisos-restablecimiento.js`, ya aplicada a la RDS real) y ampliando
+    `npm run verificar` para que compruebe los privilegios reales de `sst_app` por tabla. De paso se
+    encontró y corrigió un segundo defecto: ni esas migraciones ni `verificar-entorno.js` pasaban
+    opciones TLS al conectarse a Postgres, así que fallaban contra la RDS real (que exige
+    `sslmode=verify-full`) con "no encryption". Con ambos corregidos, el Paso 2 completo (crear
+    cuenta, enlace de primer acceso, enlace de restablecimiento, desactivar la cuenta) quedó en
+    31/31 comprobaciones en OK contra la URL pública.
+  - **Revisión funcional exhaustiva (Paso 4).** `scripts/verificacion-qa-funcional-aws.js` recorrió,
+    con Playwright y contra la URL pública real, las 10 pantallas para los 5 perfiles (Ingreso,
+    Vendedor, Diseño, Producción, Operario, Administración), los límites de permisos entre roles, y
+    la pantalla de "Mis actividades" a 390 y 344 px de ancho: 53/53 comprobaciones en OK. No se
+    encontró ningún defecto nuevo en la aplicación (los dos fallos del primer intento eran selectores
+    equivocados del propio script de verificación, no de la aplicación).
+  - **Limpieza de los datos de prueba.** Todo trabajo creado durante el Paso 4 quedó marcado con el
+    prefijo `[QA] ` en la descripción. Como la aplicación no puede borrar y la Bitácora es de solo
+    inserción, se creó `scripts/db/limpiar-datos-qa.js` (`infra/aws/limpiar-datos-qa.sh`), que borra
+    con el rol propietario de PostgreSQL y el usuario administrador de MongoDB —nunca desde la
+    aplicación— los trabajos `[QA]` y lo que depende de ellos, las cuentas desechables
+    `qa-...@kotoduo.test`, sus propuestas y archivos en Mongo, y los eventos de bitácora
+    correspondientes. Ejecutado en el servidor real: borró 3 trabajos de prueba (de los tres intentos
+    de este mismo script hasta que quedó bien armado), 3 propuestas, 3 archivos de GridFS y 22
+    eventos; los conteos finales quedaron en 0. No hizo falta el script de respaldo
+    (`reiniciar-datos-demo.sh`): el aislamiento por el prefijo `[QA] `/correo `qa-...` alcanzó para
+    limpiar todo sin tocar los datos de demostración reales.
+  - `docs/PLAN_DE_MANTENCION.md`: se agregó la tarea mensual 12 (revisar en la Bitácora qué cuentas
+    reales caen seguido en la espera progresiva) y se renumeraron las tareas 12 a 18 anteriores.
+- **Commits generados (rama `feature/funcionalidad-completa`, sin push):**
+  1. `913dd16` — Agrega espera progresiva por intentos fallidos (DEF-59).
+  2. `625900c` — Pruebas y documentación de la espera progresiva (DEF-59).
+  3. `8f39a5b` — Paso 1 y Paso 2: modo demostración encendido y enlaces de Administración verificados en AWS.
+  4. `8b53698` — Corrige DEF-60: `sst_app` sin permisos sobre `restablecimiento_contrasena` en la RDS real.
+  5. `f342321` — Paso 4: revisión funcional exhaustiva en AWS y limpieza de datos de QA.
+  El orden de commits quedó distinto del que pedía el encargo (demostración/enlaces → bloqueo →
+  pruebas/documentación → correcciones → evidencia QA): el bloqueo y sus pruebas se adelantaron
+  porque se armaron primero. Se decidió no reordenar con un `rebase` para no arriesgar commits ya
+  hechos solo por prolijidad; queda documentado aquí en vez de corregido.
+- **Decisiones tomadas:**
+  - El bloqueo progresivo responde siempre 429 con `Retry-After` mientras la espera esté vigente, en
+    vez de 401, porque son casos distintos (cuenta en espera vs. credenciales incorrectas) y el
+    cliente ya sabía mostrar la cuenta regresiva con ese código.
+  - La limpieza de datos de QA se hace con un script server-side con el rol propietario y el usuario
+    administrador, nunca desde la aplicación ni reutilizando `db:reiniciar`.
+- **Pendiente para la próxima sesión:**
+  - Confirmar con el resto del equipo quién participó hoy y agregar las coautorías que falten.
+  - Apagar el modo demostración con `infra/aws/demo-apagar.sh` el mismo día de la presentación
+    (viernes 11-12-2026).
+  - Decidir si conviene reordenar el historial de commits de esta sesión (hoy documentado como
+    desviación, no corregido).
+  - Catalina debe hacer el `push` de la rama y otra integrante debe revisar la solicitud de
+    incorporación.
+
+---
+
 ## 04-12-2026 (sesión 3) — RDS creado, aplicación activa en AWS y Paso 6 (verificación E2E) completo
 
 - **Participantes:** Catalina Quezada, Génesis Quezada y Malia Cabrera (según lo indicado en la sesión).

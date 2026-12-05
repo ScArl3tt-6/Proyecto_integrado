@@ -116,3 +116,28 @@ perfil autocompletan correo y contraseña, inician sesión sin errores de consol
 `evidencias/aws_2026-12-05_paso1_paso2/`). **Apagar con `infra/aws/demo-apagar.sh` el mismo día de
 la presentación** (viernes 11-12-2026), para que `/api/demo/cuentas` vuelva a responder 404 antes
 de que el público tenga la URL.
+
+## 8. Espera progresiva, enlaces de Administración (con DEF-60) y revisión funcional completa (05-12-2026)
+
+Junto con el modo demostración se desplegó a la RDS/EC2 real la espera progresiva por intentos
+fallidos (DEF-59, reemplaza el bloqueo fijo de 5 intentos/15 min — ver
+`docs/VULNERABILIDADES_CONOCIDAS.md` y `evidencias/defectos.md`).
+
+Al verificar los enlaces que genera Administración (Paso 2) contra el servidor real apareció un
+defecto nuevo (DEF-60): crear una cuenta devolvía `500` porque `sst_app` nunca tuvo permisos sobre
+`restablecimiento_contrasena` en la base real (un olvido de la Fase 1 que las pruebas automáticas,
+al correr con el rol dueño del esquema, no podían detectar). Corregido con una migración aplicada a
+la RDS real (`npm run db:corregir-permisos-restablecimiento`) y con `npm run verificar` ampliado
+para comprobar los privilegios reales de `sst_app` por tabla, no solo las columnas. Repetido el
+Paso 2 completo contra la URL pública: 31/31 comprobaciones en OK
+(`evidencias/aws_2026-12-05_paso1_paso2/`).
+
+Con eso resuelto, se hizo una revisión funcional exhaustiva (Paso 4) de las 10 pantallas en los 5
+perfiles, los límites de permisos entre roles y la vista móvil (390/344 px), contra la URL pública
+real: 53/53 comprobaciones en OK, sin defectos nuevos en la aplicación
+(`scripts/verificacion-qa-funcional-aws.js`, `evidencias/qa_funcional_2026-12-05/`). Todo trabajo
+de prueba quedó marcado con el prefijo `[QA] ` y se limpió después con el rol propietario de
+PostgreSQL y el usuario administrador de MongoDB (`scripts/db/limpiar-datos-qa.js`,
+`infra/aws/limpiar-datos-qa.sh`), confirmado en 0 con conteos; no hizo falta el script de respaldo
+(`reiniciar-datos-demo.sh`) porque el aislamiento por prefijo alcanzó. Detalle completo en
+`docs/BITACORA_DE_SESIONES.md`, sesión del 05-12-2026.
