@@ -1,0 +1,31 @@
+OK   GET /api/demo/cuentas responde 200 (modo demo encendido) (status=200)
+OK   La pantalla de ingreso muestra los botones de cuentas de demostración
+OK   Botón "Administración" autocompleta correo y contraseña
+OK   Botón "Producción" autocompleta correo y contraseña
+OK   Botón "Diseño" autocompleta correo y contraseña
+OK   Botón "Vendedor" autocompleta correo y contraseña
+OK   Botón "Operario" autocompleta correo y contraseña
+OK   Botón "Operario Sublimación" autocompleta correo y contraseña
+OK   Sin errores de consola al cargar Ingreso y probar los botones demo
+OK   Login de demostración funciona: Vendedor (https://vpqia3l9di.execute-api.us-east-1.amazonaws.com/#/)
+OK   Sin errores de consola tras ingresar como Vendedor
+OK   Login de demostración funciona: Diseño (https://vpqia3l9di.execute-api.us-east-1.amazonaws.com/#/)
+OK   Sin errores de consola tras ingresar como Diseño
+OK   Login de demostración funciona: Producción (https://vpqia3l9di.execute-api.us-east-1.amazonaws.com/#/)
+OK   Sin errores de consola tras ingresar como Producción
+OK   Login de demostración funciona: Operario (https://vpqia3l9di.execute-api.us-east-1.amazonaws.com/#/)
+OK   Sin errores de consola tras ingresar como Operario
+OK   Login de demostración funciona: Administración (https://vpqia3l9di.execute-api.us-east-1.amazonaws.com/#/)
+OK   Sin errores de consola tras ingresar como Administración
+OK   Se crea la cuenta desechable y se abre el diálogo con el enlace de primer acceso
+OK   El enlace de primer acceso usa la URL pública (no localhost) (https://vpqia3l9di.execute-api.us-east-1.amazonaws.com/#/...)
+OK   El enlace de primer acceso abre "Crear una contraseña nueva" sin sesión
+OK   Se crea la contraseña desde el enlace de primer acceso
+OK   Login posterior al primer acceso funciona con la contraseña elegida
+OK   La cuenta desechable aparece en la lista de "Usuarios" al volver a entrar
+OK   Se genera un enlace de restablecimiento desde "Usuarios"
+OK   El enlace de restablecimiento usa la URL pública (no localhost) (https://vpqia3l9di.execute-api.us-east-1.amazonaws.com/#/...)
+OK   Se crea la contraseña desde el enlace de restablecimiento
+OK   Login posterior al restablecimiento funciona con la contraseña elegida
+OK   La cuenta desechable del Paso 2 queda desactivada al terminar
+OK   Tras desactivarla, la cuenta desechable ya no puede ingresar (status=401)

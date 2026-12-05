@@ -105,3 +105,14 @@ porque esa línea solo se alcanza tras pasar el `X-Origin-Verify`. Este se suma 
 la sesión anterior (CSP `upgrade-insecure-requests` y la cookie `Secure` atada antes a
 `NODE_ENV=production`): los tres solo se notaban probando con un navegador real, no con `curl` ni
 con las pruebas automáticas en memoria. Ver `docs/BITACORA_DE_SESIONES.md` para el detalle completo.
+
+## 7. Modo demostración encendido para la presentación (05-12-2026)
+
+A diferencia de la prueba puntual del Paso 6 (encendida y apagada en la misma verificación, punto
+6), esta vez el modo demostración se dejó **encendido temporalmente** desde el 05-12-2026 en
+adelante, para que el equipo pueda ensayar la presentación en los días previos sin depender de
+recordar contraseñas. Se verificó contra la URL pública real con Playwright (los 5 botones de
+perfil autocompletan correo y contraseña, inician sesión sin errores de consola;
+`evidencias/aws_2026-12-05_paso1_paso2/`). **Apagar con `infra/aws/demo-apagar.sh` el mismo día de
+la presentación** (viernes 11-12-2026), para que `/api/demo/cuentas` vuelva a responder 404 antes
+de que el público tenga la URL.
