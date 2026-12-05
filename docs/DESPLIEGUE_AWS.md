@@ -17,14 +17,19 @@ flowchart LR
     Timer -.->|aws s3 cp, rol de la instancia| S3
 ```
 
-API Gateway todavía no existe (lo crea el equipo a mano); hasta entonces, la verificación de
-extremo a extremo se hace directo contra la IP elástica de la EC2, agregando a mano el encabezado
-`X-Origin-Verify` (el mismo que usará API Gateway cuando exista).
+API Gateway (HTTP API, creada a mano en la consola) ya existe: `sst-kotoduo-api`, ID `vpqia3l9di`,
+etapa `$default`, URL pública `https://vpqia3l9di.execute-api.us-east-1.amazonaws.com`. Límite de
+tasa 20 solicitudes/segundo con ampliación (burst) de 40. La integración agrega ella misma el
+encabezado secreto `X-Origin-Verify` hacia Nginx (el cliente nunca lo envía ni lo conoce); por eso
+`SST_URL_BASE` del servidor apunta a esta URL. La IP elástica de la EC2 sigue respondiendo en el
+puerto 80 (necesario para que API Gateway le hable), pero solo a quien tenga el encabezado correcto
+(403 sin él) — verificado en el Paso 6 contra la IP directa, sin pasar por API Gateway.
 
 ## 2. Recursos
 
 Ver `infra/aws/RECURSOS.md` (IDs, nombres, región; sin secretos). Resumen:
 
+- API Gateway HTTP API `sst-kotoduo-api` (`vpqia3l9di`), etapa `$default`, límite de tasa 20/s (ampliación 40).
 - EC2 `sst-kotoduo-backend` (`i-02b5d0912dff0f097`), Ubuntu 24.04, **t3.small**, IP elástica `18.211.57.43`.
 - RDS PostgreSQL 16.16 `sst-kotoduo-db` (privada, cifrada, un solo AZ).
 - S3 `sst-kotoduo-respaldos-7x4k2` (privado, versionado).
@@ -40,7 +45,8 @@ Ver `infra/aws/RECURSOS.md` (IDs, nombres, región; sin secretos). Resumen:
 | **Sin NAT Gateway, sin Multi-AZ.** | Cobran de más y esta es una demostración de corta duración, no un ambiente productivo real. La EC2 tiene IP elástica propia (no necesita NAT); la RDS es privada pero de un solo AZ. |
 | **Secretos en `/etc/sst-kotoduo/.env` (600, dueño `sst`), no en Parameter Store.** | La cuenta Academy no permite crear roles IAM nuevos para que la EC2 lea Parameter Store con permisos propios; el archivo local con permisos restringidos es la alternativa que describe la guía del docente. |
 | **`SST_TRUST_PROXY` configurable, apagado por defecto.** | Nginx y (después) API Gateway agregan `X-Forwarded-For`; sin confiar expresamente en el proxy, cualquiera podría falsear su IP y saltarse el límite de intentos. En desarrollo local, sin proxy, queda apagado. |
-| **`X-Origin-Verify` en Nginx.** | Evita que alguien le pegue directo a la IP de la EC2 saltándose API Gateway (y su límite de tasa) una vez que exista. El secreto se genera en el servidor, nunca se imprime ni se sube al repositorio. |
+| **`X-Origin-Verify` en Nginx.** | Evita que alguien le pegue directo a la IP de la EC2 saltándose API Gateway (y su límite de tasa). El secreto se genera en el servidor, nunca se imprime ni se sube al repositorio; API Gateway lo agrega solo en su integración hacia Nginx, el cliente público nunca lo ve. |
+| **`X-Forwarded-Proto` fijo en "https" en Nginx (no `$scheme`).** | API Gateway (HTTP API, integración a un backend HTTP público) no reenvía su propio `X-Forwarded-Proto` hacia la integración; `$scheme` reflejaría la conexión API Gateway→Nginx, que es HTTP, y dejaría `req.secure` siempre en `false` (rompiendo la cookie `Secure`) aunque el cliente real haya entrado por HTTPS. Es seguro fijarlo porque esa línea solo se alcanza después de pasar el `X-Origin-Verify` (si no, ya respondió 403 antes). |
 
 ## 4. Cómo conectarse y reiniciar servicios
 
@@ -73,20 +79,29 @@ ssh -i $env:USERPROFILE\Downloads\sst-kotoduo-key.pem ubuntu@18.211.57.43 "sudo 
 - **GridFS en vez de S3 para los PDF de diseño.** Hoy los archivos de diseño viven en GridFS (MongoDB), igual que en desarrollo local. Migrarlos a S3 (con MongoDB solo guardando la referencia) evitaría que el tamaño de los PDF presione la RAM de la instancia y simplificaría el respaldo, pero implica cambiar `src/dominio/archivosDiseno.js`, `src/modulos/disenos/servicioDisenos.js` y las pruebas que comparan el archivo byte a byte — fuera de alcance antes del 11-12-2026. Queda para una sesión futura.
 - **MongoDB autogestionado, una sola EC2, RDS de un solo AZ, sin WAF.** Riesgos estructurales aceptados para esta demostración; ver `docs/VULNERABILIDADES_CONOCIDAS.md`.
 
-## 6. Estado al cierre de esta sesión (04-12-2026)
+## 6. Estado al cierre de esta sesión (05-12-2026)
 
-Completo: la base `sst_kotoduo` y los roles de aplicación en RDS (`sst_app`, `sst_propietario`,
-`sst_pruebas`) se crearon con `infra/aws/configurar-bases.sh`, con TLS obligatorio
-(`sslmode=verify-full`, confirmado en TLS 1.3). `sst-kotoduo.service` está **activo**, con datos de
-demostración sembrados y luego el modo demostración apagado (`SST_MODO_DEMO=0`). Los timers
-`respaldo-diario.timer` / `respaldo-prueba.timer` están **habilitados** y se probaron manualmente
-con éxito contra RDS/S3/MongoDB reales (ver `evidencias/aws_2026-12-04/respaldo_servidor_real.txt`).
-El Paso 6 (verificación de extremo a extremo con Playwright contra la URL pública) pasó sus 10
-comprobaciones (`scripts/verificacion-e2e-aws.js`, evidencia en `evidencias/aws_2026-12-04/`).
-Dos defectos reales encontrados y corregidos durante esta verificación (no eran solo "ruido de
-consola"): el CSP por defecto de Helmet traía `upgrade-insecure-requests`, que reescribía a HTTPS
-cada recurso relativo y dejaba la página sin cargar por completo en un navegador real mientras no
-haya HTTPS delante (`src/app.js`); y la cookie de sesión se marcaba `Secure` solo por
-`NODE_ENV=production`, que un navegador real descarta sin aviso por una conexión HTTP pura, dejando
-el inicio de sesión "exitoso" (200) sin sesión real detrás (`src/modulos/auth/rutasAutenticacion.js`,
-ahora usa `req.secure`). Ver `docs/BITACORA_DE_SESIONES.md` para el detalle completo de esta sesión.
+Completo, con HTTPS real delante: la base `sst_kotoduo` y los roles de aplicación en RDS
+(`sst_app`, `sst_propietario`, `sst_pruebas`) se crearon con `infra/aws/configurar-bases.sh`, con
+TLS obligatorio (`sslmode=verify-full`, confirmado en TLS 1.3). `sst-kotoduo.service` está
+**activo**. Los timers `respaldo-diario.timer` / `respaldo-prueba.timer` están **habilitados** y se
+probaron manualmente con éxito contra RDS/S3/MongoDB reales (ver
+`evidencias/aws_2026-12-04/respaldo_servidor_real.txt`).
+
+API Gateway (`sst-kotoduo-api`, `vpqia3l9di`) ya existe; `SST_URL_BASE` del servidor apunta a su URL
+pública HTTPS. El Paso 6 (verificación de extremo a extremo con Playwright) se repitió contra esa
+URL, sin agregar el encabezado `X-Origin-Verify` a mano (lo agrega la propia integración de API
+Gateway): 11/11 comprobaciones en verde, incluida una nueva — la cookie de sesión queda `Secure`
+(evidencia en `evidencias/aws_2026-12-05/`). El modo demostración se encendió solo para la duración
+de la prueba (botones por rol visibles, rellenan correo/contraseña y permiten entrar — captura
+`08-demo-botones-rellenan.png`) y se apagó al terminar (`SST_MODO_DEMO=0`,
+`/api/demo/cuentas` responde 404 de nuevo).
+
+Un defecto real más, encontrado y corregido al repetir el Paso 6 contra HTTPS: Nginx fijaba
+`X-Forwarded-Proto` con `$scheme` (la conexión API Gateway → Nginx, que es HTTP), así que
+`req.secure` daba siempre `false` y la cookie de sesión nunca quedaba `Secure` aunque el cliente
+real entrara por HTTPS (`infra/aws/nginx-configurar.sh`); se corrigió fijándolo en `"https"`, seguro
+porque esa línea solo se alcanza tras pasar el `X-Origin-Verify`. Este se suma a los dos defectos de
+la sesión anterior (CSP `upgrade-insecure-requests` y la cookie `Secure` atada antes a
+`NODE_ENV=production`): los tres solo se notaban probando con un navegador real, no con `curl` ni
+con las pruebas automáticas en memoria. Ver `docs/BITACORA_DE_SESIONES.md` para el detalle completo.

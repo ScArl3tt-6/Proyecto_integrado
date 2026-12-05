@@ -13,8 +13,9 @@ lista quede completa.
 
 | Recurso | Nombre / ID | Notas |
 |---|---|---|
+| API Gateway (creado a mano en la consola, 05-12-2026) | `sst-kotoduo-api` / `vpqia3l9di` | HTTP API, etapa `$default`. URL pública `https://vpqia3l9di.execute-api.us-east-1.amazonaws.com`. Límite de tasa: 20 solicitudes/segundo en régimen, ampliación (burst) de 40. La integración hacia Nginx (`http://18.211.57.43`) agrega el encabezado `X-Origin-Verify` con el secreto del servidor; el cliente público nunca lo envía ni lo conoce. `SST_URL_BASE` del servidor apunta a esta URL desde el 05-12-2026. |
 | EC2 (creado a mano en la consola, antes de esta sesión) | `sst-kotoduo-backend` / `i-02b5d0912dff0f097` | Ubuntu 24.04.5 LTS, `t3.small`, disco cifrado 30 GiB, IMDSv2 obligatorio, IP elástica `18.211.57.43`, usuario `ubuntu`, rol de instancia `LabRole`. |
-| Grupo de seguridad (creado a mano, antes de esta sesión) | `sst-backend-sg` | 22/tcp solo desde la IP del equipo; 80/tcp abierto. |
+| Grupo de seguridad (creado a mano, antes de esta sesión) | `sst-backend-sg` | 22/tcp solo desde la IP del equipo; 80/tcp abierto (necesario para que API Gateway le hable; Nginx exige igual el secreto de origen). |
 | Grupo de seguridad (creado a mano, antes de esta sesión) | `sst-rds-sg` | 5432/tcp solo desde `sst-backend-sg`. |
 
 ## Base de datos
@@ -36,9 +37,9 @@ lista quede completa.
 |---|---|
 | Usuario de servicio | `sst` (sistema, sin shell de login, sin privilegios). |
 | Código de la app | `/opt/sst-kotoduo` (desplegado con `git archive` por SSH, `infra/aws/desplegar-codigo.ps1`). |
-| Secretos | `/etc/sst-kotoduo/.env` (600, dueño `sst`; `/opt/sst-kotoduo/.env` es un enlace simbólico al mismo archivo). Contiene `SST_MONGO_*`, `SST_JWT_SECRETO`, `SST_MFA_CLAVE`, `SST_PG_URL`/`SST_PG_PROPIETARIO_URL`/`SST_PG_PRUEBAS_URL`, `SST_PG_SSL=1`, `SST_PG_CA` (generados/creados en el servidor, nunca impresos). `SST_MODO_DEMO` queda en `0` fuera de una presentación (se enciende con `infra/aws/demo-encender.sh` y se apaga con `demo-apagar.sh`). |
+| Secretos | `/etc/sst-kotoduo/.env` (600, dueño `sst`; `/opt/sst-kotoduo/.env` es un enlace simbólico al mismo archivo). Contiene `SST_MONGO_*`, `SST_JWT_SECRETO`, `SST_MFA_CLAVE`, `SST_PG_URL`/`SST_PG_PROPIETARIO_URL`/`SST_PG_PRUEBAS_URL`, `SST_PG_SSL=1`, `SST_PG_CA` (generados/creados en el servidor, nunca impresos). `SST_URL_BASE` apunta a la URL pública de API Gateway desde el 05-12-2026. `SST_MODO_DEMO` queda en `0` fuera de una presentación (se enciende con `infra/aws/demo-encender.sh` y se apaga con `demo-apagar.sh`). |
 | Paquete CA de RDS | `/etc/sst-kotoduo/rds-global-bundle.pem` (público, no es secreto). |
-| Secreto de origen (Nginx) | `/etc/sst-kotoduo/origen-secreto.txt` y `/etc/nginx/snippets/origen-verify.conf` (600, dueño `root`; copia local en `%USERPROFILE%\sst-origen.txt`). Comprobado: sin la cabecera `X-Origin-Verify` correcta, Nginx responde 403. |
-| Nginx | Proxy inverso 80 → 127.0.0.1:3000, `server_tokens off`, `client_max_body_size 10m`, agrega `X-Forwarded-For`/`X-Forwarded-Proto`. Activo. |
+| Secreto de origen (Nginx) | `/etc/sst-kotoduo/origen-secreto.txt` y `/etc/nginx/snippets/origen-verify.conf` (600, dueño `root`; copia local en `%USERPROFILE%\sst-origen.txt`). Comprobado: sin la cabecera `X-Origin-Verify` correcta, Nginx responde 403 (directo a la IP y a través de API Gateway). |
+| Nginx | Proxy inverso 80 → 127.0.0.1:3000, `server_tokens off`, `client_max_body_size 10m`, agrega `X-Forwarded-For` y `X-Forwarded-Proto: https` fijo (no `$scheme`: API Gateway no reenvía el suyo en esta integración, y `$scheme` daría siempre "http", rompiendo la cookie `Secure`; ver `infra/aws/nginx-configurar.sh`). Activo. |
 | Unidad systemd de la app | `sst-kotoduo.service`, instalada, habilitada y **activa** desde el 04-12-2026. |
 | Unidad systemd de MongoDB | `mongodb-sst.service`, activa y habilitada al inicio. |
