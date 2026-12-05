@@ -21,6 +21,15 @@ function version(comando) {
   try { return execSync(comando, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] }).trim().split('\n')[0]; } catch { return null; }
 }
 
+// DEF-60: faltaba en toda esta verificación, igual que en los scripts/db/agregar-*.js — sin esto,
+// cualquier conexión contra la RDS real de AWS (que exige TLS) falla con "no pg_hba.conf entry
+// ... no encryption" antes de llegar a comprobar nada. Mismo criterio que src/db/postgres.js.
+function opcionesSsl() {
+  if (process.env.SST_PG_SSL !== '1') return undefined;
+  // eslint-disable-next-line security/detect-non-literal-fs-filename -- SST_PG_CA es config del servidor, no una entrada del usuario
+  return { ca: fs.readFileSync(process.env.SST_PG_CA, 'utf8'), rejectUnauthorized: true };
+}
+
 function verificarVersiones() {
   registrar('Versión de Node.js', true, process.version);
   const pg = version('psql --version') || version('"C:\\Program Files\\PostgreSQL\\16\\bin\\psql.exe" --version');
@@ -31,7 +40,7 @@ function verificarVersiones() {
 
 async function verificarPostgres() {
   if (!process.env.SST_PG_URL) { registrar('PostgreSQL: SST_PG_URL en .env', false, 'ejecuta "npm run db:crear"'); return; }
-  const appCliente = new Client({ connectionString: process.env.SST_PG_URL });
+  const appCliente = new Client({ connectionString: process.env.SST_PG_URL, ssl: opcionesSsl() });
   try {
     await appCliente.connect();
     const { rows } = await appCliente.query('SELECT version() AS v');
@@ -67,7 +76,7 @@ async function verificarPostgres() {
   await appCliente.end();
 
   if (process.env.SST_PG_PROPIETARIO_URL) {
-    const propietario = new Client({ connectionString: process.env.SST_PG_PROPIETARIO_URL });
+    const propietario = new Client({ connectionString: process.env.SST_PG_PROPIETARIO_URL, ssl: opcionesSsl() });
     try {
       await propietario.connect();
       await propietario.query('DELETE FROM usuario WHERE correo = $1', [correoDemo]);
@@ -126,7 +135,7 @@ function columnasEsperadasPorTabla() {
 async function verificarEsquema() {
   if (!process.env.SST_PG_URL) return; // ya se reportó más arriba en verificarPostgres()
   const esperadas = columnasEsperadasPorTabla();
-  const cliente = new Client({ connectionString: process.env.SST_PG_URL });
+  const cliente = new Client({ connectionString: process.env.SST_PG_URL, ssl: opcionesSsl() });
   try {
     await cliente.connect();
     const faltantes = [];
@@ -147,6 +156,43 @@ async function verificarEsquema() {
     );
   } catch (err) {
     registrar('PostgreSQL: columnas de esquema.sql presentes en esta base', false, err.message);
+  } finally {
+    await cliente.end();
+  }
+}
+
+// Privilegios que sst_app debería tener por tabla (debe coincidir con SOLO_LECTURA/
+// LECTURA_ESCRITURA/SOLO_INSERCION de scripts/db/crear-base-postgres.js — duplicado a propósito:
+// ese script no se puede "require"-ar sin disparar su flujo interactivo de creación de la base).
+// DEF-60: faltaba "restablecimiento_contrasena" en esa lista; esta verificación lo habría
+// detectado solo con correr "npm run verificar" contra la base real, sin necesitar un navegador.
+const PRIVILEGIOS_ESPERADOS = {
+  rol: ['SELECT'], area: ['SELECT'], tipo_trabajo: ['SELECT'], etapa_plantilla: ['SELECT'], material: ['SELECT'],
+  usuario: ['SELECT', 'INSERT', 'UPDATE'], sesion: ['SELECT', 'INSERT', 'UPDATE'], trabajo: ['SELECT', 'INSERT', 'UPDATE'],
+  etapa_trabajo: ['SELECT', 'INSERT', 'UPDATE'], diseno: ['SELECT', 'INSERT', 'UPDATE'], trabajo_material: ['SELECT', 'INSERT', 'UPDATE'],
+  restablecimiento_contrasena: ['SELECT', 'INSERT', 'UPDATE'],
+  aprobacion_diseno: ['SELECT', 'INSERT'],
+};
+
+async function verificarPrivilegios() {
+  if (!process.env.SST_PG_URL) return; // ya se reportó más arriba en verificarPostgres()
+  const cliente = new Client({ connectionString: process.env.SST_PG_URL, ssl: opcionesSsl() });
+  try {
+    await cliente.connect();
+    const faltantes = [];
+    for (const [tabla, privilegios] of Object.entries(PRIVILEGIOS_ESPERADOS)) {
+      for (const privilegio of privilegios) {
+        const { rows } = await cliente.query('SELECT has_table_privilege(current_user, $1, $2) AS tiene', [tabla, privilegio]);
+        if (!rows[0].tiene) faltantes.push(`${tabla}:${privilegio}`);
+      }
+    }
+    registrar(
+      'PostgreSQL: sst_app tiene los privilegios esperados en cada tabla',
+      faltantes.length === 0,
+      faltantes.length ? `faltan ${faltantes.join(', ')} — revisa si corresponde ejecutar algún "npm run db:agregar-*" o "db:corregir-*"` : '',
+    );
+  } catch (err) {
+    registrar('PostgreSQL: sst_app tiene los privilegios esperados en cada tabla', false, err.message);
   } finally {
     await cliente.end();
   }
@@ -183,6 +229,7 @@ async function principal() {
   verificarVersiones();
   await verificarPostgres();
   await verificarEsquema();
+  await verificarPrivilegios();
   await verificarMongo();
 
   console.log('\n=== Resumen ===');

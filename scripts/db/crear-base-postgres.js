@@ -33,7 +33,13 @@ function opcionesSsl() {
 // sesiones y usuarios se marcan con un estado en vez de eliminarse.
 const SOLO_LECTURA = ['rol', 'area', 'tipo_trabajo', 'etapa_plantilla', 'material'];
 // trabajo_material pasó a lectura y escritura en la Fase 1: Producción registra materiales (RF-08).
-const LECTURA_ESCRITURA = ['usuario', 'sesion', 'trabajo', 'etapa_trabajo', 'diseno', 'trabajo_material'];
+// restablecimiento_contrasena (Fase 1, Funcionalidad 4) quedó fuera de esta lista por un olvido:
+// una base creada con este script (como la RDS real de AWS, 04-12-2026) nunca pudo generar ni
+// consumir un enlace de primer acceso/restablecimiento con sst_app ("permission denied for table
+// restablecimiento_contrasena"), aunque las pruebas automáticas (que usan sst_propietario, el dueño
+// del esquema) nunca lo detectaron. Ver DEF-60 y scripts/db/corregir-permisos-restablecimiento.js
+// (corrige una base que ya existía con este olvido).
+const LECTURA_ESCRITURA = ['usuario', 'sesion', 'trabajo', 'etapa_trabajo', 'diseno', 'trabajo_material', 'restablecimiento_contrasena'];
 const SOLO_INSERCION = ['aprobacion_diseno']; // nunca se actualiza: una decisión es definitiva (UNIQUE + CP-10)
 const SECUENCIAS_APP = [
   'usuario_id_usuario_seq', 'trabajo_id_trabajo_seq', 'etapa_trabajo_id_etapa_trabajo_seq',

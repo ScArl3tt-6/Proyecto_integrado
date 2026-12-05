@@ -1,0 +1,28 @@
+
+> sst-kotoduo@1.0.0 verificar
+> node scripts/verificar-entorno.js
+
+=== Verificación del entorno SST Kotoduo ===
+
+[ OK ] Versión de Node.js — v24.23.0
+[ OK ] psql disponible — psql (PostgreSQL) 16.15 (Ubuntu 16.15-0ubuntu0.24.04.1)
+[ OK ] mongod disponible — db version v8.0.38
+[ OK ] PostgreSQL: conexión con sst_app — PostgreSQL 16.16 on x86_64-pc-linux-gnu
+[ OK ] PostgreSQL: sst_app NO puede CREATE TABLE (mínimo privilegio)
+[ OK ] PostgreSQL: sst_app NO puede DROP TABLE (mínimo privilegio)
+[ OK ] PostgreSQL: escritura y lectura con sst_app (registro DEMO)
+[ OK ] PostgreSQL: limpieza del registro DEMO (con sst_propietario)
+[ OK ] PostgreSQL: columnas de esquema.sql presentes en esta base
+[ OK ] PostgreSQL: sst_app tiene los privilegios esperados en cada tabla
+[ OK ] MongoDB: conexión con sst_app
+[ OK ] MongoDB: sst_app NO puede dropDatabase (mínimo privilegio)
+[ OK ] MongoDB: escritura y lectura con sst_app (documento DEMO)
+[ OK ] MongoDB: limpieza del documento DEMO
+
+=== Resumen ===
+14 de 14 verificaciones en OK.
+npm notice
+npm notice New major version of npm available! 11.21.3 -> 12.2.3
+npm notice Changelog: https://github.com/npm/cli/releases/tag/v12.2.3
+npm notice To update run: npm install -g npm@12.2.3
+npm notice

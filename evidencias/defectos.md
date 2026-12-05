@@ -1808,3 +1808,47 @@ completa para el informe (sección de validación de resultados).
 - **Reloj simulado, no esperas reales:** las pruebas nunca esperan minutos u horas de verdad; adelantan
   `bloqueado_hasta` al pasado con una actualización SQL directa para simular que la espera terminó.
 - **Estado:** Corregido y verificado con `npm run lint` y `npm run pruebas` en verde (124/124).
+
+## DEF-60 — `sst_app` no tenía permisos sobre `restablecimiento_contrasena` en la RDS real de AWS
+
+- **Encontrado el 05-12-2026**, durante la verificación del Paso 2 (enlaces generados por
+  Administración) contra la URL pública real: crear una cuenta nueva desde "Usuarios" respondía
+  `500 Error interno`.
+- **Causa confirmada** (registro del servidor, `sudo journalctl -u sst-kotoduo`): `permission denied
+  for table restablecimiento_contrasena`. `scripts/db/crear-base-postgres.js` (el script que crea
+  la base y otorga los permisos mínimos a `sst_app`) nunca incluyó esta tabla en su lista de
+  lectura y escritura — un olvido de la Fase 1 (cuando se agregó la Funcionalidad 4,
+  restablecimiento de contraseña): `trabajo_material` sí se agregó a esa lista en su momento, esta
+  tabla no. Las pruebas automáticas nunca lo detectaron porque corren con `sst_propietario` (el
+  dueño del esquema, con todos los permisos), no con `sst_app` (con quien corre la aplicación de
+  verdad). La RDS real de AWS (creada el 04-12-2026 con ese script) quedó con el olvido desde el
+  principio; nadie había probado antes el flujo de "Usuarios" → crear cuenta/generar enlace contra
+  el servidor real con su base real.
+- **Corrección:**
+  - `scripts/db/crear-base-postgres.js`: se agrega `restablecimiento_contrasena` a la lista
+    `LECTURA_ESCRITURA` (para cualquier base nueva, de aquí en adelante).
+  - `scripts/db/agregar-restablecimiento-contrasena.js`: ahora también otorga el permiso al crear
+    la tabla en una base que ya existía (antes solo la creaba).
+  - `scripts/db/corregir-permisos-restablecimiento.js` (nuevo, `npm run
+    db:corregir-permisos-restablecimiento`): migración idempotente para una base que ya quedó con
+    el olvido, como la RDS real — solo otorga el permiso, con `sst_propietario`.
+  - `scripts/verificar-entorno.js`: `npm run verificar` ahora también comprueba (con
+    `has_table_privilege`) que `sst_app` tiene los privilegios esperados en cada tabla, no solo que
+    las columnas existan. Esta comprobación habría encontrado el problema sin necesitar un
+    navegador ni llegar a producción.
+- **Segundo defecto encontrado al aplicar la corrección anterior:** ni
+  `corregir-permisos-restablecimiento.js` (nuevo) ni `agregar-restablecimiento-contrasena.js` ni
+  `verificar-entorno.js` (los tres ya existentes salvo el primero) pasaban opciones TLS al conectar
+  con `pg.Client`, a diferencia del código real de la aplicación (`src/db/postgres.js`). Como la RDS
+  real exige `sslmode=verify-full` (`pg_hba.conf` solo acepta `hostssl`), los tres fallaban con "no
+  pg_hba.conf entry ... no encryption" al correr contra el servidor real — nunca se notó antes
+  porque en desarrollo local (`SST_PG_SSL` sin definir) no hace falta TLS. Corregido agregando la
+  misma función `opcionesSsl()` (igual criterio que `src/db/postgres.js`) a los tres scripts.
+- **Aplicado a la RDS real:** `npm run db:corregir-permisos-restablecimiento` ejecutado en el
+  servidor (`sst_propietario`, desde `/etc/sst-kotoduo/.env`) — confirmado por su propia salida
+  ("Permisos de 'sst_app' sobre 'restablecimiento_contrasena' listos."). Verificado de nuevo con
+  `npm run verificar` contra la base real: 14/14 comprobaciones en OK (incluida la nueva de
+  privilegios). Verificación del Paso 2 repetida de punta a punta contra la URL pública (crear
+  cuenta, enlace de primer acceso, enlace de restablecimiento, desactivación): 31/31 comprobaciones
+  en OK (`evidencias/aws_2026-12-05_paso1_paso2/`).
+- **Estado:** Corregido y verificado contra la base real de AWS.
