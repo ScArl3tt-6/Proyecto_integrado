@@ -222,7 +222,7 @@ export function renderIngreso(main, irA) {
     } catch (err) {
       if (err instanceof ApiError && err.status === 401) {
         intentosFallidos += 1;
-        mostrarAviso('error', 'Correo o contraseña incorrectos. Si fallas 5 veces, tu cuenta se bloquea 15 minutos por seguridad.');
+        mostrarAviso('error', 'Correo o contraseña incorrectos. Si fallas varias veces, tu cuenta se bloquea temporalmente y cada vez por más tiempo.');
         if (intentosFallidos >= 2) pistaOlvido.hidden = false;
       } else if (err instanceof ApiError && err.status === 429) {
         iniciarBloqueoTemporal(err.retryAfter || 60);

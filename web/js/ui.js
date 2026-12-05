@@ -65,16 +65,21 @@ export function enlaceVolver(ruta, texto = 'Volver') {
   return el('a', { class: 'enlace-volver', href: ruta }, '← ', texto);
 }
 
-// Cuenta regresiva compartida por el ingreso y el cambio de contraseña cuando llega un 429
+// Cuenta regresiva compartida por el ingreso (credenciales y espera progresiva, DEF-59) y el
+// cambio de contraseña cuando llega un 429. A partir de 1 hora de espera (bloqueo progresivo tras
+// varios intentos fallidos: 6.º intento o más) se agrega las horas ("hh:mm:ss"); por debajo de eso
+// se mantiene el formato "mm:ss" de siempre.
 export function iniciarCuentaRegresiva(contenedor, segundos, alTerminar) {
   let restantes = segundos;
   const pintar = () => {
-    const mm = String(Math.floor(restantes / 60)).padStart(2, '0');
+    const horas = Math.floor(restantes / 3600);
+    const mm = String(Math.floor((restantes % 3600) / 60)).padStart(2, '0');
     const ss = String(restantes % 60).padStart(2, '0');
+    const texto = horas > 0 ? `${String(horas).padStart(2, '0')}:${mm}:${ss}` : `${mm}:${ss}`;
     vaciar(contenedor);
     contenedor.appendChild(el('p', {},
       'Demasiados intentos. Podrás volver a intentar en ',
-      el('span', { class: 'cuenta-regresiva' }, `${mm}:${ss}`),
+      el('span', { class: 'cuenta-regresiva' }, texto),
       '.',
     ));
   };

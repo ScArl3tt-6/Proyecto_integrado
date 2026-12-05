@@ -7,6 +7,7 @@ const QRCode = require('qrcode');
 const { validarContrasena } = require('../../dominio/politicaContrasena');
 const { ErrorNegocio } = require('../../dominio/errores');
 const { crearCifradoMfa } = require('../../dominio/cifradoMfa');
+const { calcularEsperaMinutos } = require('../../dominio/politicaBloqueo');
 
 const OPCIONES_ARGON2 = { type: argon2.argon2id, memoryCost: 19456, timeCost: 2, parallelism: 1 };
 const EMISOR_MFA = 'SST Kotoduo';
@@ -53,6 +54,39 @@ function crearServicioAutenticacion({ pg, entorno, bitacora }) {
     return argon2.hash(contrasena, OPCIONES_ARGON2);
   }
 
+  function segundosHasta(fecha) {
+    return Math.max(1, Math.ceil((new Date(fecha).getTime() - Date.now()) / 1000));
+  }
+
+  // Incremento atómico en SQL (evita la pérdida de intentos bajo concurrencia: dos solicitudes
+  // fallidas simultáneas ya no pueden leer el mismo valor viejo y escribir el mismo incremento).
+  // El contador NUNCA se reinicia aquí, ni siquiera al bloquear: solo un ingreso correcto o una
+  // contraseña nueva por enlace lo reinician (ver iniciarSesion/restablecerContrasena).
+  async function registrarIntentoFallido(usuario, ip, tipoSinEspera) {
+    const { rows } = await pg.query(
+      'UPDATE usuario SET intentos_fallidos = intentos_fallidos + 1 WHERE id_usuario = $1 RETURNING intentos_fallidos',
+      [usuario.id_usuario],
+    );
+    const intentos = rows[0].intentos_fallidos;
+    const minutosEspera = calcularEsperaMinutos(intentos);
+    if (minutosEspera > 0) {
+      await pg.query(
+        `UPDATE usuario SET bloqueado_hasta = now() + ($1 || ' minutes')::interval WHERE id_usuario = $2`,
+        [String(minutosEspera), usuario.id_usuario],
+      );
+      await bitacora.registrar({
+        tipo: 'CUENTA_BLOQUEADA_TEMPORAL',
+        usuario: { id: usuario.id_usuario, rol: usuario.rol },
+        entidad: { tipo: 'usuario', codigo: String(usuario.id_usuario) },
+        detalle: { intentosFallidos: intentos, minutosEspera },
+        ip,
+      });
+    } else {
+      await bitacora.registrar({ tipo: tipoSinEspera, usuario: { id: usuario.id_usuario, rol: usuario.rol }, entidad: { tipo: 'usuario', codigo: String(usuario.id_usuario) }, ip });
+    }
+    return { intentos, minutosEspera };
+  }
+
   function firmarAcceso(idSesion, idUsuario) {
     return jwt.sign({ sid: idSesion }, entorno.secretoJwt, {
       algorithm: 'HS256', subject: String(idUsuario), issuer: 'sst-kotoduo', expiresIn: `${entorno.minutosAcceso}m`,
@@ -96,20 +130,13 @@ function crearServicioAutenticacion({ pg, entorno, bitacora }) {
     }
     if (usuario.bloqueado_hasta && new Date(usuario.bloqueado_hasta) > new Date()) {
       await bitacora.registrar({ tipo: 'ACCESO_BLOQUEADO', usuario: { id: usuario.id_usuario, rol: usuario.rol }, entidad: { tipo: 'usuario', codigo: String(usuario.id_usuario) }, ip });
-      return { ok: false, motivo: 'BLOQUEADO' };
+      return { ok: false, motivo: 'BLOQUEADO', segundosEspera: segundosHasta(usuario.bloqueado_hasta) };
     }
 
     const coincide = usuario.activo && (await argon2.verify(usuario.hash_contrasena, contrasena));
     if (!coincide) {
-      const intentos = usuario.intentos_fallidos + 1;
-      const bloquear = intentos >= entorno.intentosMaximos;
-      await pg.query(
-        `UPDATE usuario SET intentos_fallidos = $1,
-                bloqueado_hasta = CASE WHEN $2 THEN now() + ($3 || ' minutes')::interval ELSE bloqueado_hasta END
-          WHERE id_usuario = $4`,
-        [bloquear ? 0 : intentos, bloquear, String(entorno.minutosBloqueo), usuario.id_usuario],
-      );
-      await bitacora.registrar({ tipo: bloquear ? 'CUENTA_BLOQUEADA' : 'ACCESO_FALLIDO', usuario: { id: usuario.id_usuario, rol: usuario.rol }, entidad: { tipo: 'usuario', codigo: String(usuario.id_usuario) }, ip });
+      const { minutosEspera } = await registrarIntentoFallido(usuario, ip, 'ACCESO_FALLIDO');
+      if (minutosEspera > 0) return { ok: false, motivo: 'BLOQUEADO', segundosEspera: minutosEspera * 60 };
       return { ok: false, motivo: 'CREDENCIALES' };
     }
 
@@ -142,7 +169,9 @@ function crearServicioAutenticacion({ pg, entorno, bitacora }) {
     );
     const usuario = rows[0];
     if (!usuario || !usuario.activo || !usuario.mfa_habilitado) return { ok: false };
-    if (usuario.bloqueado_hasta && new Date(usuario.bloqueado_hasta) > new Date()) return { ok: false, motivo: 'BLOQUEADO' };
+    if (usuario.bloqueado_hasta && new Date(usuario.bloqueado_hasta) > new Date()) {
+      return { ok: false, motivo: 'BLOQUEADO', segundosEspera: segundosHasta(usuario.bloqueado_hasta) };
+    }
 
     // afterTimeStep delega en la propia librería el anti-reuso (rechaza un paso ya consumido),
     // en vez de comparar el conteo a mano después de verificar.
@@ -151,15 +180,8 @@ function crearServicioAutenticacion({ pg, entorno, bitacora }) {
       afterTimeStep: usuario.mfa_ultimo_paso === null ? undefined : Number(usuario.mfa_ultimo_paso),
     });
     if (!resultado.valid) {
-      const intentos = usuario.intentos_fallidos + 1;
-      const bloquear = intentos >= entorno.intentosMaximos;
-      await pg.query(
-        `UPDATE usuario SET intentos_fallidos = $1,
-                bloqueado_hasta = CASE WHEN $2 THEN now() + ($3 || ' minutes')::interval ELSE bloqueado_hasta END
-          WHERE id_usuario = $4`,
-        [bloquear ? 0 : intentos, bloquear, String(entorno.minutosBloqueo), usuario.id_usuario],
-      );
-      await bitacora.registrar({ tipo: bloquear ? 'CUENTA_BLOQUEADA' : 'MFA_FALLIDO', usuario: { id: usuario.id_usuario, rol: usuario.rol }, entidad: { tipo: 'usuario', codigo: String(usuario.id_usuario) }, ip });
+      const { minutosEspera } = await registrarIntentoFallido(usuario, ip, 'MFA_FALLIDO');
+      if (minutosEspera > 0) return { ok: false, motivo: 'BLOQUEADO', segundosEspera: minutosEspera * 60 };
       return { ok: false };
     }
 

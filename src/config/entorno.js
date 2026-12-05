@@ -35,8 +35,6 @@ function cargarEntorno() {
     minutosRestablecimiento: 30, // vigencia del enlace de restablecimiento de contraseña generado por Administración
     minutosDesafioMfa: 5, // tiempo para escribir el código de verificación en dos pasos tras la contraseña correcta
     limiteGeneral: Number(process.env.SST_LIMITE_GENERAL || 600), // solicitudes por minuto y por IP
-    intentosMaximos: 5,
-    minutosBloqueo: 15,
     // Login de demostración (prompt AWS, 04-12-2026): apagado por defecto a propósito, para que una
     // instalación real nunca lo tenga encendido sin darse cuenta. Ver src/modulos/demo/rutasDemo.js.
     modoDemo: process.env.SST_MODO_DEMO === '1',

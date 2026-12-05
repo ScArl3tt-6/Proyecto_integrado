@@ -61,10 +61,22 @@ function rutasAutenticacion({ autenticacion, entorno, autenticar, verificarCsrf,
     if (csrf) res.cookie(COOKIE_CSRF, csrf, { ...opcionesCookie, httpOnly: false });
   }
 
+  // Espera progresiva (DEF-59): durante una espera activa, incluso la contraseña (o el código MFA)
+  // correcto se rechaza con 429 + Retry-After, para que el cliente muestre la misma cuenta
+  // regresiva que ya usan los límites por IP/cuenta (iniciarCuentaRegresiva, web/js/ui.js) — no
+  // hace falta ninguna rama nueva en el cliente, solo que el servidor fije este encabezado.
   r.post('/login', limitePorIp, limitePorCuenta, validar(esquemaLogin), async (req, res) => {
     const { correo, contrasena } = req.datos.body;
     const resultado = await autenticacion.iniciarSesion({ correo, contrasena, ip: req.ip });
-    if (!resultado.ok) return res.status(401).json({ error: 'Credenciales inválidas o cuenta bloqueada temporalmente' });
+    if (resultado.motivo === 'BLOQUEADO') {
+      res.set('Retry-After', String(resultado.segundosEspera));
+      return res.status(429).json({ error: 'Demasiados intentos. Vuelve a intentarlo más tarde.' });
+    }
+    if (!resultado.ok) {
+      return res.status(401).json({
+        error: 'Correo o contraseña incorrectos. Si fallas varias veces, tu cuenta se bloquea temporalmente y cada vez por más tiempo.',
+      });
+    }
     if (resultado.requiereMfa) return res.json({ requiereMfa: true, desafio: resultado.desafio });
     entregarCookies(req, res, resultado);
     return res.json({ rol: resultado.rol, csrf: resultado.csrf });
@@ -75,7 +87,8 @@ function rutasAutenticacion({ autenticacion, entorno, autenticar, verificarCsrf,
   r.post('/login/verificar', limitePorIp, limiteMfa, validar(esquemaVerificarMfa), async (req, res) => {
     const resultado = await autenticacion.completarIngresoMfa({ ...req.datos.body, ip: req.ip });
     if (resultado.motivo === 'BLOQUEADO') {
-      return res.status(401).json({ error: 'Tu cuenta quedó bloqueada temporalmente por varios códigos incorrectos seguidos. Intenta de nuevo en unos minutos.' });
+      res.set('Retry-After', String(resultado.segundosEspera));
+      return res.status(429).json({ error: 'Demasiados intentos. Vuelve a intentarlo más tarde.' });
     }
     if (!resultado.ok) {
       return res.status(401).json({ error: 'Código incorrecto o vencido, o la verificación caducó. Vuelve a ingresar tu correo y contraseña.' });
