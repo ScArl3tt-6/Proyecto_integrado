@@ -11,7 +11,7 @@ function entornoMinimo(extra = {}) {
   return {
     puerto: 0, produccion: false, secretoJwt: crypto.randomBytes(48).toString('hex'),
     claveMfa: crypto.randomBytes(32).toString('base64'),
-    minutosAcceso: 15, horasSesion: 8, intentosMaximos: 5, minutosBloqueo: 15, minutosInactividad: 30,
+    minutosAcceso: 15, horasSesion: 8, minutosInactividad: 30,
     minutosRestablecimiento: 30, minutosDesafioMfa: 5, limiteGeneral: 100000, urlBase: 'http://localhost:3000',
     archivoMaxMb: 15, confiarProxy: false,
     ...extra,

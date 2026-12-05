@@ -71,18 +71,32 @@ describe('Pruebas de seguridad (amenazas de la sección 7.4)', () => {
     expect(rows[0].estado).toBe('EN_CURSO');
   });
 
-  test('CP-23 fuerza bruta: la cuenta se bloquea tras 5 intentos y los mensajes no revelan si el usuario existe', async () => {
+  // DEF-59 (05-12-2026): el bloqueo fijo de 5 intentos/15 minutos se reemplazó por una espera
+  // progresiva (tabla completa y cada regla de negocio en tests/seguridad/bloqueoProgresivo.test.js).
+  // Esta prueba conserva solo lo esencial de la CP-23 original: el mensaje no distingue cuenta
+  // inexistente de contraseña errónea, y tres fallos activan la primera espera (1 minuto), que
+  // rechaza incluso la contraseña correcta mientras dura.
+  test('CP-23 fuerza bruta: el mensaje no revela si la cuenta existe; 3 fallos activan la primera espera', async () => {
     const { correo, contrasena } = ctx.usuarios.valentina;
     const inexistente = await request(ctx.app).post('/api/auth/login').send({ correo: 'nadie@kotoduo.test', contrasena: 'cualquier-cosa' });
     const incorrecta = await request(ctx.app).post('/api/auth/login').send({ correo, contrasena: 'clave-incorrecta-1' });
+    expect(inexistente.status).toBe(401);
     expect(inexistente.body).toEqual(incorrecta.body);
+    expect(incorrecta.body.error).toBe(
+      'Correo o contraseña incorrectos. Si fallas varias veces, tu cuenta se bloquea temporalmente y cada vez por más tiempo.',
+    );
 
-    for (let i = 0; i < 4; i += 1) await request(ctx.app).post('/api/auth/login').send({ correo, contrasena: `incorrecta-${i}` });
+    await request(ctx.app).post('/api/auth/login').send({ correo, contrasena: 'clave-incorrecta-2' });
+    const tercero = await request(ctx.app).post('/api/auth/login').send({ correo, contrasena: 'clave-incorrecta-3' });
+    expect(tercero.status).toBe(429);
+    expect(Number(tercero.headers['retry-after'])).toBe(60);
+
+    // Incluso la contraseña correcta se rechaza mientras la espera está activa
     const conClaveCorrecta = await request(ctx.app).post('/api/auth/login').send({ correo, contrasena });
-    expect(conClaveCorrecta.status).toBe(401);
+    expect(conClaveCorrecta.status).toBe(429);
 
     const eventos = await ctx.mongoDb.collection('bitacora_eventos').find({ 'entidad.codigo': String(ctx.usuarios.valentina.idUsuario) }).toArray();
-    expect(eventos.map((e) => e.tipo)).toEqual(expect.arrayContaining(['CUENTA_BLOQUEADA', 'ACCESO_BLOQUEADO']));
+    expect(eventos.map((e) => e.tipo)).toEqual(expect.arrayContaining(['CUENTA_BLOQUEADA_TEMPORAL', 'ACCESO_BLOQUEADO']));
   });
 
   test('CP-24 asignación masiva: la solicitud rechaza datos de contacto o de pago del cliente (RF-01)', async () => {

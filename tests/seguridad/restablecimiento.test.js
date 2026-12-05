@@ -33,9 +33,9 @@ describe('Restablecimiento de contraseña por enlace (Funcionalidad 4)', () => {
     const sesionPrevia = await ctx.iniciarSesion('camila');
     expect((await sesionPrevia.get('/api/auth/sesion')).status).toBe(200);
 
-    // Simula una cuenta bloqueada por intentos fallidos
+    // Simula una cuenta con una espera activa por intentos fallidos (DEF-59: ahora responde 429, no 401)
     await ctx.pg.query("UPDATE usuario SET intentos_fallidos = 5, bloqueado_hasta = now() + interval '15 minutes' WHERE id_usuario = $1", [ctx.usuarios.camila.idUsuario]);
-    expect((await request(ctx.app).post('/api/auth/login').send({ correo: ctx.usuarios.camila.correo, contrasena: ctx.usuarios.camila.contrasena })).status).toBe(401);
+    expect((await request(ctx.app).post('/api/auth/login').send({ correo: ctx.usuarios.camila.correo, contrasena: ctx.usuarios.camila.contrasena })).status).toBe(429);
 
     const generado = await koto.post(`/api/usuarios/${ctx.usuarios.camila.idUsuario}/restablecimiento`, {});
     const nueva = 'una frase larga distinta de prueba';

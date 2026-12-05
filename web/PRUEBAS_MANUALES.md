@@ -7,7 +7,7 @@ demostración). Usa las cuentas y los códigos de `.demo-credenciales.txt`, gene
 | ID | Qué se verifica | Resultado |
 |---|---|---|
 | PM-01 | Ingreso con correo inexistente y con clave errónea: mensaje único, sin revelar si la cuenta existe | |
-| PM-02 | Cinco intentos fallidos: aviso del bloqueo y de la espera; botón deshabilitado con cuenta regresiva en el 429 | |
+| PM-02 | Espera progresiva (DEF-59): 1.º/2.º sin espera, 3.º activa 1 minuto; botón deshabilitado con cuenta regresiva en el 429 | |
 | PM-03 | Sesión expirada o revocada (cerrarla desde otra pestaña o desde Usuarios): la pantalla vuelve al ingreso con aviso | |
 | PM-04 | Cada perfil ve solo las opciones de su rol; escribir a mano la ruta de otro rol no deja entrar | |
 | PM-05 | Flujo completo: solicitud → tomar → propuesta → rechazo con motivo → nueva versión → aprobación → etapas hasta terminar | |
@@ -59,13 +59,17 @@ demostración). Usa las cuentas y los códigos de `.demo-credenciales.txt`, gene
 ### PM-01 — Ingreso con credenciales incorrectas
 1. Ve a `#/ingreso`. Escribe un correo que no existe (`nadie@kotoduo.test`) y cualquier contraseña. Ingresar.
 2. Repite con un correo real de `.demo-credenciales.txt` pero con la contraseña cambiada.
-3. **Esperado:** en ambos casos aparece el mismo aviso: «Correo o contraseña incorrectos. Si fallas 5 veces, tu cuenta se bloquea 15 minutos por seguridad.». Nada en la pantalla ni en la pestaña de Red del navegador distingue un caso del otro.
+3. **Esperado:** en ambos casos aparece el mismo aviso: «Correo o contraseña incorrectos. Si fallas varias veces, tu cuenta se bloquea temporalmente y cada vez por más tiempo.». Nada en la pantalla ni en la pestaña de Red del navegador distingue un caso del otro.
 4. Tras el segundo intento fallido con el mismo correo debe aparecer además «¿Olvidaste tu contraseña? Una persona de Administración puede generarte un enlace para crear una nueva (pantalla "Usuarios" → "Generar enlace"). Ábrelo apenas te lo entregue: vence en 30 minutos y sirve una sola vez.».
 
-### PM-02 — Bloqueo por intentos (429)
-1. Con un correo de prueba, envía la contraseña incorrecta repetidamente (10 veces en 15 minutos agota el límite de intentos por cuenta).
-2. **Esperado:** en algún punto la API responde 429 y la pantalla muestra «Demasiados intentos. Podrás volver a intentar en mm:ss.» con una cuenta regresiva que baja cada segundo; el botón «Ingresar» queda deshabilitado mientras dura y el foco se mueve al aviso. Al llegar a 00:00 el aviso desaparece y el botón se vuelve a habilitar.
-3. Nota aparte: tras 5 intentos fallidos sobre una cuenta real, esa cuenta queda bloqueada 15 minutos aunque luego se escriba la contraseña correcta (sigue devolviendo el mismo mensaje único de PM-01, nunca dice «cuenta bloqueada»).
+### PM-02 — Espera progresiva por intentos fallidos (429, DEF-59)
+1. Con una cuenta de prueba desechable, envía la contraseña incorrecta repetidamente y anota qué pasa en cada intento:
+   - 1.º y 2.º: el aviso normal de PM-01, sin cuenta regresiva.
+   - 3.º: la pantalla pasa a mostrar «Demasiados intentos. Podrás volver a intentar en mm:ss.» (arranca en 01:00), con una cuenta regresiva que baja cada segundo; el botón «Ingresar» queda deshabilitado mientras dura y el foco se mueve al aviso.
+   - Si repites el 5.º intento fallido real (esperando que termine cada espera): debe llegar a «15:00». No hace falta llegar a las esperas de 1/6/24 horas a mano; esas quedan cubiertas por `tests/seguridad/bloqueoProgresivo.test.js` con un reloj simulado, no con esperas reales.
+2. **Esperado:** al llegar a 00:00 el aviso desaparece y el botón se vuelve a habilitar; si la espera dura una hora o más, el formato cambia a «hh:mm:ss».
+3. Mientras una espera está activa, escribe la contraseña CORRECTA e Ingresar. **Esperado:** igual se rechaza con el mismo aviso de espera (nunca entra), y ese intento no suma al contador (queda igual al reintentar después).
+4. Nota aparte: una vez que la espera termina sola, el contador de intentos NO vuelve a 0 (la próxima falla activa la espera siguiente, más larga); solo un ingreso correcto, o una contraseña nueva creada desde un enlace de Administración, lo reinician a 0.
 
 ### PM-03 — Sesión expirada o revocada
 1. Ingresa con cualquier cuenta y navega a una pantalla interna (por ejemplo «Mis actividades»).
@@ -142,7 +146,7 @@ demostración). Usa las cuentas y los códigos de `.demo-credenciales.txt`, gene
 2. **Esperado:** aparece un código QR y, debajo, la clave en texto para ingresarla a mano si no se puede escanear. Escanéalo con Google Authenticator, Authy o similar (o calcula el código a mano con la clave).
 3. Escribe el código de 6 dígitos que muestra la aplicación y presiona «Confirmar y activar». **Esperado:** «Verificación en dos pasos activada.» y el estado pasa a mostrar el chip «Activada».
 4. Cierra sesión e ingresa de nuevo con el mismo correo y contraseña. **Esperado:** después de la contraseña correcta aparece un segundo paso, «Escribe el código de 6 dígitos de tu aplicación de verificación», sin entrar todavía a ninguna pantalla interna.
-5. Escribe un código incorrecto. **Esperado:** aviso claro de código incorrecto, sigue en el segundo paso (no vuelve a pedir la contraseña). Repetir 5 veces en total (contraseña + códigos) bloquea la cuenta 15 minutos, igual que con la contraseña (PM-02).
+5. Escribe un código incorrecto. **Esperado:** aviso claro de código incorrecto, sigue en el segundo paso (no vuelve a pedir la contraseña). Un código incorrecto cuenta como un intento fallido más, con la misma espera progresiva que una contraseña incorrecta (PM-02): al 3.º código seguido (sumado a los intentos previos de la contraseña, si los hubo) se activa la primera espera de 1 minuto.
 6. Escribe el código real de la aplicación. **Esperado:** entra con normalidad a la pantalla de inicio de su rol.
 7. Intenta entrar con un correo o perfil que no tenga permiso de MFA (por ejemplo `jorge`, Vendedor): en «Mi cuenta» no debe aparecer la opción de activarlo.
 8. Vuelve a «Mi cuenta» y presiona «Desactivar verificación en dos pasos»: pide la contraseña actual; con la incorrecta no desactiva, con la correcta sí, y el ingreso vuelve a ser directo (sin segundo paso).

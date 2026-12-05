@@ -82,20 +82,26 @@ describe('Verificación en dos pasos por TOTP (Funcionalidad 5)', () => {
     expect(reutilizado.status).toBe(401);
   });
 
-  test('CP-68 un código incorrecto en el ingreso cuenta como intento fallido y puede bloquear la cuenta', async () => {
+  // DEF-59 (05-12-2026): mismo contador y la misma espera progresiva que una contraseña
+  // incorrecta (ver tests/seguridad/bloqueoProgresivo.test.js para la tabla completa).
+  test('CP-68 un código incorrecto en el ingreso cuenta como intento fallido y puede activar una espera', async () => {
     const cuenta = await crearCuentaElegible('PRODUCCION');
     await activarMfaPara(cuenta.correo, cuenta.contrasena);
     const login = await request(ctx.app).post('/api/auth/login').send({ correo: cuenta.correo, contrasena: cuenta.contrasena });
     const { desafio } = login.body;
 
-    for (let i = 0; i < 4; i += 1) {
+    for (let i = 0; i < 2; i += 1) {
       const fallo = await request(ctx.app).post('/api/auth/login/verificar').send({ desafio, codigo: '000000' });
       expect(fallo.status).toBe(401);
     }
-    // El 5º intento fallido bloquea la cuenta (mismo contador que una contraseña incorrecta)
-    await request(ctx.app).post('/api/auth/login/verificar').send({ desafio, codigo: '000000' });
+    // El 3er código incorrecto activa la primera espera (1 minuto)
+    const tercero = await request(ctx.app).post('/api/auth/login/verificar').send({ desafio, codigo: '000000' });
+    expect(tercero.status).toBe(429);
+    expect(Number(tercero.headers['retry-after'])).toBe(60);
+
+    // La espera es de la cuenta, no del paso: también rechaza un reingreso con la contraseña correcta
     const conClaveCorrecta = await request(ctx.app).post('/api/auth/login').send({ correo: cuenta.correo, contrasena: cuenta.contrasena });
-    expect(conClaveCorrecta.status).toBe(401);
+    expect(conClaveCorrecta.status).toBe(429);
   });
 
   test('CP-69 desactivar el MFA propio exige la contraseña actual; Administración puede desactivarlo sin ella', async () => {

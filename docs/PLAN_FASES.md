@@ -85,7 +85,7 @@ Estado real de cada punto, revisado directamente en el código (no por memoria):
   sesión, cuando la cuenta tiene MFA; un segundo endpoint
   (`POST /api/auth/login/verificar`) consume ese "desafío" junto con el código y recién ahí crea la
   sesión real. Un código incorrecto en ese paso cuenta como el mismo intento fallido que una
-  contraseña incorrecta (mismo contador, mismo bloqueo de 15 minutos). Desactivación propia exige
+  contraseña incorrecta (mismo contador, misma espera progresiva — ver DEF-59). Desactivación propia exige
   la contraseña actual (`POST /api/auth/mfa/desactivar`); Administración puede desactivarlo sin
   ella para alguien que perdió el acceso a su aplicación de autenticación
   (`POST /api/usuarios/:id/mfa/desactivar`), con chip "2FA" visible en "Usuarios". El texto
@@ -103,7 +103,7 @@ Estado real de cada punto, revisado directamente en el código (no por memoria):
   (`POST /api/auth/restablecer`, público, limitado por IP). El token real nunca se guarda (solo su
   hash, igual que `sesion.hash_token`); vence en 30 minutos, sirve una sola vez, un enlace nuevo
   invalida cualquier otro sin usar de la misma cuenta, y al completarse revoca todas las sesiones
-  activas y desbloquea la cuenta si estaba bloqueada por intentos fallidos. El texto "¿Olvidaste tu
+  activas y reinicia el contador de intentos fallidos y cualquier espera activa (DEF-59). El texto "¿Olvidaste tu
   contraseña?" de Ingreso ahora explica este camino real en vez de solo remitir a Administración.
   Pruebas CP-62 a CP-65 y PM-12; se verificó a mano (no solo con Jest, que corre como el dueño del
   esquema) que `sst_app` tiene de verdad los permisos mínimos sobre la tabla nueva

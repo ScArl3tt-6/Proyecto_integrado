@@ -186,9 +186,11 @@ en `coverage/coverage-final.json`):**
   queda bloqueada? Y ahora, con la Funcionalidad 5: ¿qué pasa si en vez de (o además de) eso pierde
   el teléfono con la aplicación de verificación en dos pasos?
 - **Cómo está cubierto hoy:**
-  - Un **bloqueo por intentos fallidos** (`usuario.bloqueado_hasta`) se autodesbloquea solo a los
-    15 minutos (`entorno.minutosBloqueo`), para cualquier rol, incluida Administración. No es un
-    callejón sin salida.
+  - Un **bloqueo por intentos fallidos** (`usuario.bloqueado_hasta`) se autodesbloquea solo, para
+    cualquier rol, incluida Administración. No es un callejón sin salida. Desde el 05-12-2026
+    (DEF-59) la espera es progresiva (1 minuto al 3.º intento fallido, hasta un tope de 24 horas al
+    8.º o más — ver `src/dominio/politicaBloqueo.js`) en vez de un bloqueo fijo de 15 minutos; sigue
+    autodesbloqueándose sola, solo que cada vez tarda más si los intentos siguen fallando.
   - Una **contraseña olvidada** (no solo bloqueada) sí lo es hoy si Administración es la única
     cuenta con `USUARIO_GESTIONAR`: `POST /api/auth/cambiar-contrasena` exige la contraseña actual
     (no sirve si se olvidó) y el enlace de restablecimiento solo lo genera otra cuenta con ese
@@ -431,3 +433,46 @@ solo para subir el número (mismo criterio que la sección 7 de la Fase 0):
 - **Verificación:** prueba automática por cada uno de los cinco campos (incluidas las dos rutas de
   "motivo"), y con un navegador real contra una copia de la base real. Detalle en
   `evidencias/defectos.md`, DEF-50.
+
+## Fase 3 — Espera progresiva en vez del bloqueo fijo de 5 intentos/15 minutos (05-12-2026)
+
+### 1. El bloqueo por intentos fallidos pasa de fijo (5/15 min) a progresivo, sin reiniciarse solo
+
+- **Qué decía el diseño original:** tras 5 intentos fallidos (contraseña o código de verificación
+  en dos pasos, mismo contador), la cuenta quedaba bloqueada 15 minutos; al activarse el bloqueo, el
+  contador de intentos (`usuario.intentos_fallidos`) se reiniciaba a 0 de inmediato.
+- **Qué cambió y por qué:** el equipo pidió revisar qué tan bien resistía esto un ataque
+  automatizado, no solo un error humano repetido. Reiniciar el contador en el mismo instante en que
+  se activa el bloqueo significa que un script que reintente cada 15 minutos y 1 segundo nunca
+  "acumula" más de 5 intentos fallidos a la vez, y la espera nunca crece: puede seguir probando
+  contraseñas indefinidamente, solo más despacio. Se cambió a una tabla de espera que crece con cada
+  tanda de intentos fallidos, y un contador que ya no se reinicia solo porque una espera terminó.
+- **Diseño de la corrección:** tabla única y ajustable en `src/dominio/politicaBloqueo.js` —
+  1.º/2.º intento sin espera, 3.º 1 minuto, 4.º 5 minutos, 5.º 15 minutos, 6.º 1 hora, 7.º 6 horas,
+  8.º o más 24 horas (tope). El contador se incrementa con una sola instrucción SQL
+  (`intentos_fallidos = intentos_fallidos + 1 ... RETURNING intentos_fallidos`) para que dos
+  solicitudes fallidas simultáneas nunca pisen el conteo real de la otra (antes se leía el valor,
+  se sumaba en JavaScript y se escribía de vuelta). El contador y la espera solo se reinician con un
+  ingreso correcto, o cuando se fija una contraseña nueva por un enlace de Administración (primer
+  acceso o restablecimiento) — esto último ya existía y permite "rescatar" una cuenta a mitad de una
+  espera sin ninguna pantalla nueva.
+- **Sin cambios de esquema:** `usuario.intentos_fallidos` y `usuario.bloqueado_hasta` ya existían y
+  alcanzan para la tabla nueva; no hizo falta ninguna migración.
+- **Respuesta al cliente:** mientras una espera está activa (incluso con la contraseña correcta), el
+  servidor responde `429` con el encabezado `Retry-After` (segundos), reutilizando la misma cuenta
+  regresiva que ya mostraban los límites de `express-rate-limit` por IP/cuenta
+  (`iniciarCuentaRegresiva`, `web/js/ui.js`) — no hizo falta ninguna rama nueva en el cliente, solo
+  extender esa función para mostrar horas (`hh:mm:ss`) cuando la espera llega a 1 hora o más.
+- **Textos actualizados en todo el repositorio** (cada mención de "5 intentos"/"15 minutos"):
+  `web/js/pantallas/ingreso.js`, `src/modulos/auth/rutasAutenticacion.js`,
+  `web/PRUEBAS_MANUALES.md` (PM-02 y PM-13), `docs/TEXTOS_DE_LA_APLICACION.md`,
+  `docs/PLAN_FASES.md`, `CLAUDE.md` y la sección 1 de la Fase 1 de este mismo documento (arriba).
+- **Riesgos aceptados** (documentados con su mitigación en `docs/VULNERABILIDADES_CONOCIDAS.md`):
+  conocer un correo permite llevar esa cuenta a una espera de hasta 24 horas (efecto acotado, se
+  corrige solo); el propio aviso de espera confirma que una cuenta existe (enumeración); la
+  verificación en dos pasos sigue sin ser obligatoria para Administración.
+- **Verificación:** se reescribió la prueba de fuerza bruta existente (CP-23) y se agregaron
+  `tests/seguridad/bloqueoProgresivo.test.js` (CP-94 a CP-98, la tabla completa y cada regla de
+  negocio, con un reloj simulado — nunca esperas reales: se adelanta `bloqueado_hasta` al pasado con
+  SQL directo) y `tests/unit/politicaBloqueo.test.js`. `npm run lint` y `npm run pruebas` en verde
+  (124/124). Detalle en `evidencias/defectos.md`, DEF-59.

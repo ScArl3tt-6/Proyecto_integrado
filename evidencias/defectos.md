@@ -1745,3 +1745,66 @@ completa para el informe (sección de validación de resultados).
   misma versión mayor que el servidor.
 - **Estado:** Corregido y verificado (`respaldo_probar.txt`: 16 = 16 propuestas, vínculo OK).
   Pendiente de decisión del equipo: las 5 propuestas sin archivo siguen sin PDF recuperable.
+
+## DEF-59 — El bloqueo de 5 intentos/15 minutos se reiniciaba solo con la espera, y eso le servía a un bot
+
+- **Encontrado el 05-12-2026**, a partir de una incidencia real durante el despliegue (una cuenta de
+  demostración se bloqueó varias veces seguidas mientras se depuraba el servidor en AWS) y de que el
+  equipo pidió revisar qué pasaría frente a un ataque automatizado, no solo frente a un error humano.
+- **Causa confirmada:** con la regla anterior (`intentosMaximos: 5`, `minutosBloqueo: 15`), el
+  contador (`usuario.intentos_fallidos`) se reiniciaba a 0 en el mismo instante en que se activaba el
+  bloqueo. Un script que simplemente reintentara cada 15 minutos y 1 segundo nunca acumulaba más de
+  5 intentos fallidos "vistos a la vez" y podía seguir probando contraseñas indefinidamente, solo más
+  lento. La espera era además siempre la misma (15 minutos), sin importar cuántas veces se repitiera.
+- **Corrección — espera progresiva (reemplaza el bloqueo fijo):** nueva tabla en
+  `src/dominio/politicaBloqueo.js` (único lugar donde se ajusta), aplicada en
+  `src/modulos/auth/servicioAutenticacion.js` (`iniciarSesion` y `completarIngresoMfa`, que
+  comparten el mismo contador):
+
+  | Intentos fallidos acumulados | Espera antes de poder reintentar |
+  |---|---|
+  | 1.º y 2.º | Ninguna |
+  | 3.º | 1 minuto |
+  | 4.º | 5 minutos |
+  | 5.º | 15 minutos |
+  | 6.º | 1 hora |
+  | 7.º | 6 horas |
+  | 8.º o más | 24 horas (tope) |
+
+  El contador **ya no se reinicia solo porque una espera terminó**: solo se reinicia con un ingreso
+  correcto, o cuando Administración genera un enlace de primer acceso/restablecimiento y la persona
+  fija una contraseña nueva (`restablecerContrasena`, sin cambios: ya lo hacía). Esto cierra el hueco
+  del bot: cada tanda de intentos fallidos pesa más que la anterior, hasta un tope de 24 horas, en vez
+  de reiniciarse sola cada 15 minutos.
+- **Durante una espera activa**, incluso la contraseña (o el código de verificación en dos pasos)
+  correcto se rechaza, y ese intento **no** se suma al contador (se revisa antes de verificar nada).
+  El incremento del contador es una sola instrucción SQL (`intentos_fallidos = intentos_fallidos + 1
+  ... RETURNING intentos_fallidos`), para que dos solicitudes fallidas simultáneas nunca pisen el
+  conteo real de la otra (antes se leía el valor, se sumaba en JavaScript y se escribía de vuelta:
+  bajo concurrencia, dos lecturas iguales podían perder un intento).
+- **Respuesta al cliente:** la espera ahora se anuncia con `429` y el encabezado `Retry-After`
+  (segundos), reutilizando la misma cuenta regresiva que ya existía para los límites por IP/cuenta
+  (`iniciarCuentaRegresiva`, `web/js/ui.js`) — no hizo falta ninguna rama nueva en el cliente, solo
+  extender esa función para mostrar horas (`hh:mm:ss`) cuando la espera llega a 1 hora o más.
+- **Textos actualizados** (cada mención de "5 intentos"/"15 minutos" en el repositorio): mensaje de
+  credenciales incorrectas en `web/js/pantallas/ingreso.js` y en la respuesta del servidor
+  (`src/modulos/auth/rutasAutenticacion.js`), `web/PRUEBAS_MANUALES.md` (PM-02),
+  `docs/TEXTOS_DE_LA_APLICACION.md`, `docs/CAMBIOS_RESPECTO_AL_DISENO.md`, `docs/PLAN_FASES.md` y
+  `CLAUDE.md`.
+- **Riesgos aceptados, documentados en `docs/VULNERABILIDADES_CONOCIDAS.md`:** (a) quien conoce un
+  correo puede llevar esa cuenta a una espera de hasta 24 horas (efecto acotado y que se corrige
+  solo); (b) el propio aviso de espera confirma que una cuenta existe (enumeración), mitigado por los
+  límites por IP/cuenta ya existentes; (c) la verificación en dos pasos sigue sin ser obligatoria
+  para Administración.
+- **Pruebas automáticas:** se reescribió la CP-23 (`tests/seguridad/seguridad.test.js`) y se agregó
+  `tests/seguridad/bloqueoProgresivo.test.js` (CP-94 a CP-98: sin espera en el 1.º/2.º, la tabla
+  completa hasta el tope de 24 horas, contraseña correcta rechazada durante la espera sin contar como
+  intento, el contador NO se reinicia solo porque la espera venció pero SÍ con un ingreso correcto o
+  un enlace de restablecimiento, y el mensaje sigue sin distinguir cuenta inexistente de contraseña
+  errónea) y `tests/unit/politicaBloqueo.test.js` (la tabla en sí, sin base de datos). Se ajustaron
+  dos pruebas que asumían la respuesta `401` fija del esquema anterior para una cuenta ya bloqueada
+  (`tests/seguridad/mfa.test.js` CP-68, `tests/seguridad/restablecimiento.test.js` CP-63): ahora es
+  `429` con `Retry-After`, a propósito (ver más arriba).
+- **Reloj simulado, no esperas reales:** las pruebas nunca esperan minutos u horas de verdad; adelantan
+  `bloqueado_hasta` al pasado con una actualización SQL directa para simular que la espera terminó.
+- **Estado:** Corregido y verificado con `npm run lint` y `npm run pruebas` en verde (124/124).
