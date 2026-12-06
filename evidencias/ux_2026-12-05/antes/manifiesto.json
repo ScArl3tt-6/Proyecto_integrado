@@ -1,0 +1,182 @@
+[
+  {
+    "archivo": "01-ingreso-demo-1280.png",
+    "descripcion": "Ingreso con botones de demostración, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "02-ingreso-error-1280.png",
+    "descripcion": "Ingreso con credenciales incorrectas, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "03-ingreso-demo-390.png",
+    "descripcion": "Ingreso con botones de demostración, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "04-ingreso-error-390.png",
+    "descripcion": "Ingreso con credenciales incorrectas, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "05-vendedor-mis-solicitudes-1280.png",
+    "descripcion": "Mis solicitudes con datos, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "06-vendedor-nueva-solicitud-vacia-1280.png",
+    "descripcion": "Nueva solicitud, formulario vacío, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "07-vendedor-nueva-solicitud-error-1280.png",
+    "descripcion": "Nueva solicitud con errores de validación, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "08-vendedor-novedades-1280.png",
+    "descripcion": "Novedades de Vendedor, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "09-vendedor-mis-solicitudes-390.png",
+    "descripcion": "Mis solicitudes con datos, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "10-vendedor-nueva-solicitud-vacia-390.png",
+    "descripcion": "Nueva solicitud, formulario vacío, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "11-vendedor-nueva-solicitud-error-390.png",
+    "descripcion": "Nueva solicitud con errores de validación, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "12-vendedor-novedades-390.png",
+    "descripcion": "Novedades de Vendedor, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "13-vendedor-detalle-solicitado.png",
+    "descripcion": "Detalle de un trabajo SOLICITADO (vista de Vendedor)",
+    "ancho": 1280
+  },
+  {
+    "archivo": "14-diseno-bandeja-1280.png",
+    "descripcion": "Bandeja de diseño con datos (por tomar / en diseño), 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "15-diseno-bandeja-390.png",
+    "descripcion": "Bandeja de diseño con datos (por tomar / en diseño), 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "16-diseno-detalle-rechazado.png",
+    "descripcion": "Detalle de un trabajo EN_DISENO con un diseño ya rechazado (motivo visible)",
+    "ancho": 1280
+  },
+  {
+    "archivo": "17-diseno-enviar-propuesta.png",
+    "descripcion": "Formulario \"Enviar propuesta\"",
+    "ancho": 1280
+  },
+  {
+    "archivo": "18-produccion-aprobaciones-1280.png",
+    "descripcion": "Aprobaciones pendientes, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "19-produccion-panel-1280.png",
+    "descripcion": "Panel general, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "20-produccion-aprobaciones-390.png",
+    "descripcion": "Aprobaciones pendientes, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "21-produccion-panel-390.png",
+    "descripcion": "Panel general, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "22-produccion-decidir-propuesta.png",
+    "descripcion": "Decidir propuesta (diseño PENDIENTE, KT-2026-0002)",
+    "ancho": 1280
+  },
+  {
+    "archivo": "23-produccion-detalle-en-produccion.png",
+    "descripcion": "Detalle de un trabajo EN_PRODUCCION (sección Materiales), vista de Producción",
+    "ancho": 1280
+  },
+  {
+    "archivo": "24-produccion-detalle-detenido.png",
+    "descripcion": "Detalle de un trabajo DETENIDO, vista de Producción",
+    "ancho": 1280
+  },
+  {
+    "archivo": "25-operario-mis-actividades-1280.png",
+    "descripcion": "Mis actividades con datos, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "26-operario-mis-actividades-390.png",
+    "descripcion": "Mis actividades con datos, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "27-operario-mis-actividades-344.png",
+    "descripcion": "Mis actividades con datos, 344px",
+    "ancho": 344
+  },
+  {
+    "archivo": "28-admin-panel-1280.png",
+    "descripcion": "Panel general (Administración), 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "29-admin-usuarios-1280.png",
+    "descripcion": "Usuarios, lista completa, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "30-admin-bitacora-1280.png",
+    "descripcion": "Bitácora, últimos eventos de todos los trabajos, 1280px",
+    "ancho": 1280
+  },
+  {
+    "archivo": "31-admin-panel-390.png",
+    "descripcion": "Panel general (Administración), 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "32-admin-usuarios-390.png",
+    "descripcion": "Usuarios, lista completa, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "33-admin-bitacora-390.png",
+    "descripcion": "Bitácora, últimos eventos de todos los trabajos, 390px",
+    "ancho": 390
+  },
+  {
+    "archivo": "34-admin-dialogo-enlace-primer-acceso.png",
+    "descripcion": "Diálogo \"Enlace de primer acceso\" (cuenta QA desechable; el enlace deja de servir al limpiar los datos de QA)",
+    "ancho": 1280
+  },
+  {
+    "archivo": "35-admin-menu-mas-acciones.png",
+    "descripcion": "Menú \"Más acciones\" abierto en una fila de Usuarios",
+    "ancho": 1280
+  },
+  {
+    "archivo": "36-admin-mi-cuenta.png",
+    "descripcion": "\"Mi cuenta\" con la sección de verificación en dos pasos",
+    "ancho": 1280
+  }
+]
