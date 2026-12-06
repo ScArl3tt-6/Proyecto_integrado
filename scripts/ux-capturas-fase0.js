@@ -175,8 +175,10 @@ async function principal() {
     await page.goto(`${URL_BASE}/#/usuarios`);
     await esperarCarga(page);
     const correoDesechable = `qa-ux-captura-${Date.now()}@kotoduo.test`;
-    await page.getByLabel('Nombre').fill('QA Captura UX');
-    await page.getByLabel('Correo').fill(correoDesechable);
+    // getByLabel('Nombre') sin "exact" también calza con el buscador agregado en la Fase A de la
+    // revisión de UX ("Buscar por nombre o correo"); se precisa el campo del formulario de alta.
+    await page.getByLabel('Nombre', { exact: true }).fill('QA Captura UX');
+    await page.getByLabel('Correo', { exact: true }).fill(correoDesechable);
     await page.getByRole('button', { name: 'Crear cuenta' }).click();
     const dialogoEnlace = page.locator('dialog.dialogo', { hasText: 'Enlace de primer acceso' });
     await esperar(dialogoEnlace);

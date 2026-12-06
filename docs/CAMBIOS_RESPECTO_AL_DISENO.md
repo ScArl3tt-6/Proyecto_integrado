@@ -476,3 +476,130 @@ solo para subir el número (mismo criterio que la sección 7 de la Fase 0):
   negocio, con un reloj simulado — nunca esperas reales: se adelanta `bloqueado_hasta` al pasado con
   SQL directo) y `tests/unit/politicaBloqueo.test.js`. `npm run lint` y `npm run pruebas` en verde
   (124/124). Detalle en `evidencias/defectos.md`, DEF-59.
+
+## Fase 4 — Revisión de UX por perfil ("PROMPT 4", 05 y 06-12-2026)
+
+Ninguno de los puntos de esta fase corresponde a una HU/RF nueva ni cambia qué puede hacer cada
+perfil (el modelo de permisos no se tocó): son **mejoras de usabilidad** sobre pantallas que ya
+existían, decididas tras una revisión visual (Fase 0: capturas contra la URL pública real,
+`evidencias/ux_2026-12-05/antes/`, hallazgos en `evidencias/ux_2026-12-05/HALLAZGOS_UX.md`) y
+priorizadas en tres fases (A alta, B media, C baja prioridad). Todo filtro/orden/búsqueda nuevo se
+implementó en el servidor (parámetros validados con zod, consultas parametrizadas, con
+paginación donde correspondía), nunca solo en el navegador.
+
+### 1. Ingreso: grilla de botones de demostración y aviso compacto
+
+- **Qué cambió:** el aviso de modo demostración pasó de una caja de 3 líneas antes de los botones a
+  una línea corta debajo de ellos; los botones de cuenta pasaron a una grilla pareja (3 por fila a
+  1280px, 1 por fila a 390px) en vez de un acomodo despareja­do por el ancho del texto de cada rol.
+- **Por qué:** hallazgo #1 de la Fase 0 — a 390px una fila quedaba con un botón solo, y "Operario
+  Sublimación" (más ancho que el resto) desalineaba la fila contigua a 1280px.
+- **Archivos:** `web/js/pantallas/ingreso.js`, `web/css/pantallas.css`.
+
+### 2. Bandeja de diseño: navegación directa al enviar propuesta, buscador y contadores
+
+- **Qué cambió:** al confirmar "Tomar solicitud", el sistema navega directo al formulario de enviar
+  la propuesta (`#/disenos/:codigo/enviar`) en vez de recargar la bandeja y obligar a volver a ubicar
+  la tarjeta. Se agregó un buscador por código/descripción (reutiliza el parámetro `busqueda` que
+  `GET /trabajos` ya soportaba) y un contador de trabajos junto a cada chip de sección.
+- **Por qué:** hallazgo #2 de la Fase 0 — el paso de más real no era "Enviar propuesta" (ya era
+  directo), sino "Tomar solicitud".
+- **Archivos:** `web/js/pantallas/diseno.js`.
+
+### 3. Detalle de trabajo: Materiales cerca del principio, resaltado tras aprobar
+
+- **Qué cambió:** la sección "Materiales" se movió justo después del resumen de la etapa actual (ya
+  no es la 4.ª de 5 secciones); al aprobar un diseño, el detalle del trabajo resultante desplaza la
+  vista a "Materiales" y la resalta un momento.
+- **Por qué:** hallazgo #3 de la Fase 0 — había que bajar varias pantallas para llegar, justo cuando
+  Producción más necesita registrar materiales (recién aprobado el diseño).
+- **Archivos:** `web/js/pantallas/detalleTrabajo.js`, `web/js/estado.js`, `web/css/componentes.css`.
+
+### 4. Aprobaciones: pestaña "Decididas"
+
+- **Qué cambió:** se agregó una pestaña "Decididas" junto a "Pendientes", con las propuestas ya
+  aprobadas o rechazadas, buscador, filtro por decisión y orden por fecha de decisión.
+- **Por qué:** hallazgo de la tabla de la Fase 0 — no había forma de revisar una decisión ya tomada
+  sin ir al detalle de cada trabajo uno por uno.
+- **Endpoint nuevo:** `GET /api/disenos/decididos` (mismo permiso `DISENO_APROBAR`).
+- **Archivos:** `src/modulos/disenos/servicioDisenos.js`, `src/modulos/disenos/rutasDisenos.js`,
+  `web/js/pantallas/produccion.js`. Pruebas: `tests/integracion/disenosDecididos.test.js`
+  (CP-99 a CP-102).
+
+### 5. Mis solicitudes: buscador y rango de fecha de entrega
+
+- **Qué cambió:** se agregó un buscador (mismo mecanismo que el resto de la app) y los parámetros
+  `fechaDesde`/`fechaHasta` a `GET /trabajos`, con validación de que la fecha final no sea anterior
+  a la inicial.
+- **Archivos:** `src/modulos/trabajos/servicioTrabajos.js`, `src/modulos/trabajos/rutasTrabajos.js`,
+  `web/js/pantallas/vendedor.js`. Pruebas: `tests/integracion/trabajosListadoDetalle.test.js`
+  (CP-103).
+
+### 6. Panel general: buscador por código o descripción
+
+- **Qué cambió:** se agregó `busqueda` (ILIKE, parametrizada) a `GET /panel`.
+- **Defecto encontrado y corregido en el camino (DEF-61):** al construir esta mejora se notó que
+  `GET /panel` nunca había devuelto `descripcion` — la consulta SQL no la seleccionaba, así que la
+  pantalla tampoco podía mostrarla ni el buscador por descripción podía tener sentido. Se agregó la
+  columna al `SELECT` y una columna "Descripción" a la tabla de "Panel general". Detalle completo en
+  `evidencias/defectos.md`, DEF-61.
+- **Archivos:** `src/modulos/panel/servicioPanel.js`, `web/js/pantallas/panel.js`.
+
+### 7. Usuarios: buscador y filtro por rol, área y estado
+
+- **Qué cambió:** se agregó `busqueda` (nombre o correo), `rol`, `area` y `activo` a `GET /usuarios`.
+- **Archivos:** `src/modulos/usuarios/servicioUsuarios.js`, `src/modulos/usuarios/rutasUsuarios.js`,
+  `web/js/pantallas/admin.js`. Pruebas: `tests/integracion/usuariosListado.test.js` (CP-105).
+
+### 8. Bitácora: filtro por tipo/persona/fecha y paginación
+
+- **Qué cambió:** `GET /api/auditoria/recientes` (los "últimos eventos de todos los trabajos", ya
+  existía antes de esta sesión pero no tenía ningún filtro) agregó `tipo`, `idUsuario`, `fechaDesde`,
+  `fechaHasta` y paginación (`pagina`/`limite`); la respuesta pasó de un arreglo simple a
+  `{ total, items }`. Se agregó un enlace directo al detalle del trabajo en cada fila de evento que
+  menciona uno (en Bitácora y en "Ver historial" de Mis actividades/detalle de trabajo).
+- **Por qué el cambio de forma de la respuesta:** `HALLAZGOS_UX.md` ya dejaba la paginación como
+  parte de esta mejora, no como algo diferido; agregar paginación sin romper los contratos existentes
+  exigía poder decir cuántos eventos hay en total, no solo la página actual.
+- **Archivos:** `src/modulos/auditoria/servicioBitacora.js`, `src/modulos/usuarios/rutasUsuarios.js`,
+  `web/js/pantallas/admin.js`, `web/js/componentes.js` (enlace en `filaEvento`). Pruebas:
+  `tests/integracion/flujoTrabajo.test.js` (CP-106, y CP-77/CP-80 actualizadas a la forma nueva de la
+  respuesta).
+
+### 9. Mis actividades: casilla "Solo atrasados"
+
+- **Qué cambió:** casilla opcional que acota la lista a los trabajos cuya fecha comprometida ya
+  pasó (`soloAtrasados=true` en `GET /trabajos/mis-actividades`).
+- **Por qué es exactamente equivalente a `estaAtrasado()` y no una aproximación:** esta lista solo
+  trae trabajos en `EN_PRODUCCION`, así que la única rama de `estaAtrasado()` que la condición SQL
+  (`fecha_compromiso < CURRENT_DATE`) no replica (`si el estado es TERMINADO, nunca está atrasado`)
+  no puede aplicar a ninguna fila que esta consulta devuelva.
+- **Archivos:** `src/modulos/trabajos/servicioTrabajos.js`, `src/modulos/trabajos/rutasTrabajos.js`,
+  `web/js/pantallas/operario.js`, `web/css/componentes.css`. Pruebas:
+  `tests/integracion/misActividadesFiltro.test.js` (CP-107).
+
+### 10. Verificación de foco de teclado (Fase B)
+
+- **Qué se hizo:** auditoría interactiva real con Playwright (`Tab` + `document.activeElement`,
+  no solo capturas estáticas) sobre los controles nuevos de la Fase A, en 5 pantallas. 6/7
+  comprobaciones en OK; la única "FALLA" es el comportamiento nativo de Chromium al tabular por los
+  segmentos de un `<input type="date">` (día/mes/año), igual en cualquier campo de fecha del sistema
+  y no específico de esta app — no es un defecto de Kotoduo, no requirió corrección. Ver
+  `evidencias/ux_foco_teclado_2026-12-06/ANALISIS.md`.
+- **Script:** `scripts/ux-foco-teclado-fase-b.js`.
+
+### Verificación de toda la Fase 4
+
+- `npm run lint`: 0 errores, 0 avisos. `npm run pruebas`: 24/24 suites, 133/133 pruebas, cobertura de
+  líneas 98,17 % (sobre el mínimo de 90 % del punto 4 de `CLAUDE.md`).
+- Verificación funcional en vivo contra la URL pública (`scripts/verificacion-qa-funcional-aws.js`),
+  repetida después de cada despliegue de fase: 53/53 (Fase A, dos veces — la segunda tras agregar
+  paginación a Bitácora — y Fase B) y 55/55 (Fase C, con las dos comprobaciones nuevas de "Solo
+  atrasados"). Evidencia en `evidencias/qa_funcional_2026-12-06_fase-a/`,
+  `evidencias/qa_funcional_2026-12-06_fase-a-bitacora-paginacion/`,
+  `evidencias/qa_funcional_2026-12-06_fase-b/` y `evidencias/qa_funcional_2026-12-06_fase-c/`.
+- Capturas "después" contra la URL pública ya con las tres fases desplegadas:
+  `evidencias/ux_2026-12-05/despues/` (36 imágenes), para comparar contra `antes/`.
+- Cada despliegue siguió el mismo patrón (`git archive HEAD` por SSH, reinicio de `sst-kotoduo`) y
+  cada verificación en vivo se cerró limpiando los datos `[QA]` creados (`npm run db:limpiar-datos-qa`
+  en el servidor), confirmando conteo 0 en cada caso.

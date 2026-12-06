@@ -53,6 +53,15 @@ demostración). Usa las cuentas y los códigos de `.demo-credenciales.txt`, gene
 | PM-45 | La ayuda de "Ordenar por" cambia según la opción elegida, en las cuatro pantallas | |
 | PM-46 | El filtro activo de Novedades queda marcado en el que de verdad se eligió | |
 | PM-47 | El motivo de atraso se ve en una caja roja destacada, igual que el aviso de materiales faltantes | |
+| PM-48 | Ingreso: grilla pareja de cuentas de demostración (3 por fila a 1280px, 1 a 390px) y aviso de modo demostración compacto, debajo de los botones | |
+| PM-49 | Bandeja de diseño: "Tomar solicitud" lleva directo al formulario de enviar propuesta; buscador por código/descripción y contador por sección | |
+| PM-50 | Detalle de trabajo: "Materiales" aparece cerca del principio (no al final) y queda resaltado un momento justo después de aprobar un diseño | |
+| PM-51 | Aprobaciones: pestaña "Decididas" con las propuestas ya aprobadas/rechazadas, buscador y filtro por decisión | |
+| PM-52 | Mis solicitudes: buscador por código/descripción y rango de fecha de entrega (`fechaDesde`/`fechaHasta`) | |
+| PM-53 | Panel general: buscador por código o descripción (y la columna "Descripción", ausente antes por DEF-61) | |
+| PM-54 | Usuarios: buscador por nombre/correo y filtro por rol, área y estado activo | |
+| PM-55 | Bitácora: filtro por tipo de evento, persona y rango de fechas, con paginación; cada evento de un trabajo enlaza a su detalle | |
+| PM-56 | Mis actividades (Operario): casilla "Solo atrasados" oculta/muestra según la fecha comprometida | |
 
 ## Pasos detallados
 
@@ -465,3 +474,110 @@ con peticiones de solo lectura (sin usar un dato de prueba inventado):
   segunda vuelta del punto 2, no una versión anterior en memoria.
 
 No se registró ningún dato de prueba en la base real para esta confirmación.
+
+## Revisión de UX por perfil ("PROMPT 4", 05 y 06-12-2026): PM-48 a PM-56
+
+Ninguna de estas pruebas corresponde a una HU/RF nueva: son mejoras de usabilidad sobre pantallas
+que ya existían (ver `docs/CAMBIOS_RESPECTO_AL_DISENO.md`, Fase 4). Todas se verificaron con
+`npm run pruebas` (pruebas de integración nuevas, ver abajo cada CP) y con navegador real
+(Playwright/Chromium) contra la URL pública real en AWS, con el modo demostración encendido
+(`scripts/verificacion-qa-funcional-aws.js`).
+
+### PM-48 — Ingreso: grilla pareja de cuentas de demostración
+
+1. Abre «Ingreso» a 1280px. **Esperado:** los botones de cuenta quedan en una grilla de 3 por fila,
+   todos del mismo ancho (ninguno se ensancha por un nombre de rol más largo).
+2. Repite a 390px. **Esperado:** 1 botón por fila; el aviso de modo demostración es una línea corta,
+   debajo de los botones (no una caja de varias líneas antes de ellos).
+
+**Confirmado, 05/06-12-2026:** verificado con navegador real contra la URL pública (capturas
+`evidencias/ux_2026-12-05/despues/01-ingreso-demo-1280.png` y `03-ingreso-demo-390.png`), dentro de
+la verificación funcional de las Fases A/B/C (53/53 y 55/55 comprobaciones en OK).
+
+### PM-49 — Bandeja de diseño: navegación directa, buscador y contadores
+
+1. Como `valentina` (Diseño), en «Bandeja de diseño», presiona «Tomar solicitud» sobre una tarjeta
+   "Por tomar" y confirma. **Esperado:** el sistema navega directo al formulario "Enviar propuesta"
+   de ese trabajo, sin volver a la bandeja ni pedir un segundo clic.
+2. Vuelve a «Bandeja de diseño» y escribe parte de un código o descripción en el buscador.
+   **Esperado:** la lista se acota a las coincidencias; cada chip de sección muestra cuántos
+   trabajos tiene.
+
+**Confirmado, 05-12-2026:** prueba automática `tests/integracion/disenosDecididos.test.js` no aplica
+aquí (es de la pestaña Decididas, ver PM-51); la navegación directa y el buscador se verificaron con
+navegador real en `scripts/verificacion-qa-funcional-aws.js` ("Toma la solicitud y envía la
+propuesta con un PDF", 53/53 y 55/55 OK).
+
+### PM-50 — Materiales cerca del principio del detalle, resaltado tras aprobar
+
+1. Abre el detalle de un trabajo `EN_PRODUCCION`. **Esperado:** la sección "Materiales" aparece
+   justo después del resumen de la etapa actual, antes de "Etapas" y "Versiones de diseño".
+2. Como `marcela` (Producción), aprueba una propuesta pendiente. **Esperado:** el detalle del
+   trabajo resultante desplaza la vista a "Materiales" y la resalta un momento.
+
+**Confirmado, 05-12-2026:** verificado con navegador real contra la URL pública
+(`scripts/verificacion-qa-funcional-aws.js`, "Registra un material en el detalle del trabajo",
+53/53 y 55/55 OK).
+
+### PM-51 — Aprobaciones: pestaña "Decididas"
+
+1. Como `marcela` (Producción), en «Aprobaciones», abre la pestaña "Decididas". **Esperado:** se
+   listan las propuestas ya aprobadas o rechazadas, con buscador y filtro por decisión.
+2. Decide una propuesta pendiente (aprobar o rechazar) y vuelve a "Decididas". **Esperado:** aparece
+   de inmediato, con la decisión correcta.
+
+**Confirmado, 05-12-2026:** `tests/integracion/disenosDecididos.test.js` (CP-99 a CP-102, 4/4 en
+`npm run pruebas`).
+
+### PM-52 — Mis solicitudes: buscador y rango de fecha de entrega
+
+1. Como `jorge` (Vendedor), en «Mis solicitudes», escribe un código o descripción en el buscador.
+   **Esperado:** la lista se acota a las coincidencias.
+2. Define una fecha "Desde" posterior a una fecha "Hasta". **Esperado:** error claro, sin consultar
+   al servidor con un rango inválido.
+
+**Confirmado, 05-12-2026:** `tests/integracion/trabajosListadoDetalle.test.js` (CP-103, incluye el
+caso de rango inválido).
+
+### PM-53 — Panel general: buscador por código o descripción
+
+1. Como `koto` (Administración) o Producción, en «Panel general», escribe un código o parte de una
+   descripción en el buscador. **Esperado:** la lista se acota; la columna "Descripción" se ve en
+   la tabla (ausente antes de corregir DEF-61).
+
+**Confirmado, 06-12-2026:** verificado con navegador real contra la URL pública
+(`scripts/verificacion-qa-funcional-aws.js`, "El trabajo QA aparece en 'Panel general'", 53/53 y
+55/55 OK); DEF-61 documentado en `evidencias/defectos.md`.
+
+### PM-54 — Usuarios: buscador y filtro por rol, área y estado
+
+1. Como `koto` (Administración), en «Usuarios», escribe un nombre o correo parcial en el buscador.
+   **Esperado:** la lista se acota.
+2. Filtra por rol, luego por área, luego por "solo activas"/"solo inactivas". **Esperado:** cada
+   filtro se puede combinar con los demás y con el buscador.
+
+**Confirmado, 05-12-2026:** `tests/integracion/usuariosListado.test.js` (CP-105).
+
+### PM-55 — Bitácora: filtro por tipo/persona/fecha, paginación y enlace al trabajo
+
+1. Como `koto` (Administración), en «Bitácora», sin filtrar por ningún trabajo, filtra por tipo de
+   evento, luego por persona, luego por un rango de fechas. **Esperado:** la lista se acota en cada
+   caso; con más de una página, aparece un paginador.
+2. Presiona el código de un trabajo dentro de un evento de la lista. **Esperado:** navega al detalle
+   de ese trabajo.
+
+**Confirmado, 06-12-2026:** `tests/integracion/flujoTrabajo.test.js` (CP-106, filtros y paginación);
+verificado con navegador real contra la URL pública ("Filtra la bitácora por el código del trabajo
+QA", 53/53 y 55/55 OK).
+
+### PM-56 — Mis actividades (Operario): casilla "Solo atrasados"
+
+1. Como un Operario con al menos una actividad cuya fecha comprometida ya pasó y otra que no, marca
+   la casilla "Solo atrasados". **Esperado:** solo queda visible la atrasada; el mensaje de "sin
+   resultados" (si no hay ninguna atrasada) explica que no hay actividades atrasadas, no el mensaje
+   general.
+2. Desmarca la casilla. **Esperado:** vuelven a verse todas.
+
+**Confirmado, 06-12-2026:** `tests/integracion/misActividadesFiltro.test.js` (CP-107); verificado
+con navegador real contra la URL pública ("La casilla 'Solo atrasados' oculta un trabajo no
+atrasado" y "Al desmarcar... el trabajo vuelve a aparecer", 55/55 OK).

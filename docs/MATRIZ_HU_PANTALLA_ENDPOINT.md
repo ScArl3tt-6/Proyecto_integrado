@@ -39,7 +39,7 @@ Estado: **Implementada** (endpoint real + al menos una prueba automática real q
 | HU / Requisito | Endpoint | Permiso | CP | PM | Estado |
 |---|---|---|---|---|---|
 | HU-01 / RF-01: registrar solicitud (solo datos productivos) | `POST /api/trabajos` | `TRABAJO_CREAR` | CP-08, CP-24 | PM-05, PM-06 | Implementada |
-| Listar las solicitudes propias, con filtro de estado y paginación | `GET /api/trabajos` | `TRABAJO_VER_PROPIOS` (también `TRABAJO_VER_DISENO`/`TRABAJO_VER_TODOS` según rol) | CP-35, CP-36, CP-39, CP-58 | PM-04 | Implementada |
+| Listar las solicitudes propias, con filtro de estado, rango de fecha de entrega (buscador y `fechaDesde`/`fechaHasta` agregados en la revisión de UX por perfil, Prompt 4, 05-12-2026 — mejora de usabilidad) y paginación | `GET /api/trabajos` | `TRABAJO_VER_PROPIOS` (también `TRABAJO_VER_DISENO`/`TRABAJO_VER_TODOS` según rol) | CP-35, CP-36, CP-39, CP-58, CP-103 | PM-04 | Implementada |
 | Catálogo de tipos de trabajo (para el selector) | `GET /api/catalogos` | cualquier sesión válida | CP-34 | PM-05 | Implementada |
 
 ## Detalle de trabajo — `#/trabajos/:codigo`
@@ -57,8 +57,8 @@ Estado: **Implementada** (endpoint real + al menos una prueba automática real q
 
 | HU / Requisito | Endpoint | Permiso | CP | PM | Estado |
 |---|---|---|---|---|---|
-| Tomar una solicitud para diseñarla | `POST /api/trabajos/:codigo/tomar-diseno` | `DISENO_ENVIAR` | CP-09 | PM-05 | Implementada |
-| Listar trabajos por tomar / en diseño | `GET /api/trabajos` | `TRABAJO_VER_DISENO` | CP-36, CP-58 | PM-05 | Implementada |
+| Tomar una solicitud para diseñarla (al confirmar, navega directo al formulario de enviar propuesta desde la revisión de UX por perfil, Prompt 4, 05-12-2026 — mejora de usabilidad, ya no hace falta volver a la bandeja) | `POST /api/trabajos/:codigo/tomar-diseno` | `DISENO_ENVIAR` | CP-09 | PM-05 | Implementada |
+| Listar trabajos por tomar / en diseño, con buscador por código/descripción (agregado en la misma revisión) | `GET /api/trabajos` | `TRABAJO_VER_DISENO` | CP-36, CP-58 | PM-05 | Implementada |
 | HU-02 / RF-02: enviar la propuesta (archivo real en GridFS) | `POST /api/disenos/trabajos/:codigo` | `DISENO_ENVIAR` | CP-09, CP-16, CP-55, CP-56 | PM-05, PM-06, PM-10 | Implementada |
 
 ## Aprobaciones / Decidir propuesta — `#/aprobaciones`, `#/disenos/:idDiseno`
@@ -69,6 +69,7 @@ Estado: **Implementada** (endpoint real + al menos una prueba automática real q
 | Ver el detalle de una propuesta antes de decidir | `GET /api/disenos/:idDiseno` | `DISENO_VER` | CP-15 | PM-10 | Implementada |
 | Ver/descargar el archivo real de la propuesta (GridFS) | `GET /api/disenos/:idDiseno/archivos/:idArchivo` | `DISENO_VER` | CP-52, CP-53, CP-54 | PM-10 | Implementada |
 | HU-03 / RF-03: aprobar o rechazar con motivo | `POST /api/disenos/:idDiseno/decision` | `DISENO_APROBAR` | CP-10 | PM-05 | Implementada |
+| Pestaña "Decididas": historial de propuestas ya aprobadas/rechazadas, con búsqueda, filtro por decisión y paginación (revisión de UX por perfil, Prompt 4, 05-12-2026 — mejora de usabilidad) | `GET /api/disenos/decididos` | `DISENO_APROBAR` | CP-99, CP-100, CP-101, CP-102 | PM-10 | Implementada |
 
 ## Mis actividades — `#/mis-actividades`
 
@@ -77,18 +78,19 @@ Estado: **Implementada** (endpoint real + al menos una prueba automática real q
 | HU-04 / RF-04: ver la actividad vigente y la siguiente del área | `GET /api/trabajos/mis-actividades` | `TRABAJO_VER_AREA` | CP-11 | PM-07 | Implementada |
 | HU-05 / RF-05: completar la etapa vigente | `POST /api/trabajos/:codigo/etapas/:orden/completar` | `ETAPA_AVANZAR` | CP-12, CP-22 | PM-05, PM-07 | Implementada |
 | Ver materiales del trabajo (solo lectura para Operario) | `GET /api/trabajos/:codigo/materiales` | `MATERIAL_VER` | CP-31 | PM-09 | Implementada |
+| Casilla "Solo atrasados" (mejora de usabilidad, revisión de UX por perfil, Prompt 4, 06-12-2026) | `GET /api/trabajos/mis-actividades?soloAtrasados=true` | `TRABAJO_VER_AREA` | CP-107 | PM-07 | Implementada |
 
 ## Panel general — `#/panel`
 
 | HU / Requisito | Endpoint | Permiso | CP | PM | Estado |
 |---|---|---|---|---|---|
-| HU-06 / RF-06: panel agrupado por estado, área responsable y atrasos | `GET /api/panel` | `PANEL_VER` | CP-13 | PM-05 | Implementada |
+| HU-06 / RF-06: panel agrupado por estado, área responsable y atrasos, con buscador por código/descripción (agregado en la revisión de UX por perfil, Prompt 4, 05-12-2026 — mejora de usabilidad) | `GET /api/panel` | `PANEL_VER` | CP-13, CP-104 | PM-05 | Implementada |
 
 ## Usuarios — `#/usuarios`
 
 | HU / Requisito | Endpoint | Permiso | CP | PM | Estado |
 |---|---|---|---|---|---|
-| Listar cuentas (sin hash, con bloqueo y último acceso) | `GET /api/usuarios` | `USUARIO_GESTIONAR` | CP-45 | PM-04 | Implementada |
+| Listar cuentas (sin hash, con bloqueo y último acceso), con buscador por nombre/correo y filtro por rol, área y estado activo (agregado en la revisión de UX por perfil, Prompt 4, 05-12-2026 — mejora de usabilidad) | `GET /api/usuarios` | `USUARIO_GESTIONAR` | CP-45, CP-105 | PM-04 | Implementada |
 | Crear una cuenta nueva | `POST /api/usuarios` | `USUARIO_GESTIONAR` | CP-73 | PM-14 | Implementada — CP-73 y PM-14 se agregaron al construir esta matriz, al notar que faltaban. |
 | HU-07 / RF-07: cambiar rol o área (revoca sesiones) | `PATCH /api/usuarios/:id/perfil` | `USUARIO_GESTIONAR` | CP-14 | PM-04 | Implementada |
 | Activar/desactivar una cuenta | `PATCH /api/usuarios/:id/estado` | `USUARIO_GESTIONAR` | CP-29 | PM-03 | Implementada |
@@ -100,6 +102,7 @@ Estado: **Implementada** (endpoint real + al menos una prueba automática real q
 | HU / Requisito | Endpoint | Permiso | CP | PM | Estado |
 |---|---|---|---|---|---|
 | Consultar el historial de eventos de un trabajo | `GET /api/auditoria/trabajos/:codigo` | `AUDITORIA_VER` | CP-15 | PM-05 (paso final del flujo completo) | Implementada |
+| Ver los últimos eventos de todos los trabajos, con filtro por tipo de evento, persona y rango de fechas, y paginación (filtros y paginación agregados en la revisión de UX por perfil, Prompt 4, 05/06-12-2026 — mejora de usabilidad; el endpoint sin estos filtros ya existía antes de esta sesión y no estaba en esta matriz) | `GET /api/auditoria/recientes` | `AUDITORIA_VER` | CP-77, CP-80, CP-106 | PM-05 | Implementada |
 
 ## Mi cuenta — `#/mi-cuenta` (cualquier sesión válida, sin permiso propio)
 
@@ -124,9 +127,14 @@ Estado: **Implementada** (endpoint real + al menos una prueba automática real q
 ## Resumen
 
 - **Pantallas reales:** 14 (`#/ingreso`, `#/restablecer/:token`, y las 12 de la tabla `RUTAS` de `web/js/router.js`).
-- **Endpoints reales catalogados:** 35 (11 en `/api/auth`, incluido `GET /sesion`; 10 en `/api/trabajos`; 5 en `/api/disenos`; 6 en `/api/usuarios`; 1 en `/api/auditoria`; 1 en `/api/catalogos`; 1 en `/api/panel`).
-- **Estado:** 35 Implementada, 0 Parcial, 0 Pendiente. (`POST /api/usuarios`, crear cuenta, era el
+- **Endpoints reales catalogados:** 37 (11 en `/api/auth`, incluido `GET /sesion`; 10 en `/api/trabajos`; 6 en `/api/disenos` — se suma `GET /disenos/decididos`, Prompt 4; 6 en `/api/usuarios`; 2 en `/api/auditoria` — se suma `GET /auditoria/recientes`, ya existía pero no estaba en esta matriz; 1 en `/api/catalogos`; 1 en `/api/panel`).
+- **Estado:** 37 Implementada, 0 Parcial, 0 Pendiente. (`POST /api/usuarios`, crear cuenta, era el
   único caso Parcial al construir esta matriz — sin prueba automática contra la ruta HTTP real ni
   PM dedicado; se cerró agregando CP-73 y PM-14 en el mismo momento en que se encontró el hueco.)
-- **Endpoints sin pantalla propia:** ninguno — los 35 se llaman desde al menos una pantalla real o son infraestructura transversal (`/auth/renovar`, el cierre por inactividad), documentados en la sección "Transversal".
+- **Endpoints sin pantalla propia:** ninguno — los 37 se llaman desde al menos una pantalla real o son infraestructura transversal (`/auth/renovar`, el cierre por inactividad), documentados en la sección "Transversal".
 - **Pantallas que llaman a un endpoint inexistente:** ninguna encontrada — se verificó cada llamada `api.get/post/patch` de `web/js/pantallas/*.js` contra la lista real de rutas de `src/modulos/*/rutas*.js`.
+- **Revisión de UX por perfil (Prompt 4, 05/06-12-2026):** se agregaron parámetros de búsqueda,
+  filtro, rango de fecha y/o paginación a 6 endpoints ya existentes (`GET /trabajos`, `GET /panel`,
+  `GET /usuarios`, `GET /auditoria/recientes`, y las dos listas de diseño) y un endpoint nuevo
+  (`GET /disenos/decididos`); ninguno es una HU nueva — todos quedan etiquetados "mejora de
+  usabilidad" en sus filas. Detalle completo en `docs/CAMBIOS_RESPECTO_AL_DISENO.md`, Fase 4.

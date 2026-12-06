@@ -401,3 +401,67 @@ No se borran entradas anteriores aunque algo se corrija después.
   - La programación diaria automática del respaldo todavía no existe (hoy se ejecuta a mano).
   - Decidir qué hacer con las 5 propuestas de diseño anteriores a GridFS, que no tienen archivo.
   - Catalina debe hacer el `push` y otra integrante revisar el Pull Request.
+
+## Sesión del 05 y 06-12-2026 — Revisión de UX por perfil ("PROMPT 4")
+
+- **Integrantes participantes:** no se indicó en la instrucción de esta sesión; no se preguntó
+  porque el "PROMPT 4" pedía trabajar de principio a fin sin pausas, pero por eso **no se agregó
+  ninguna línea `Co-authored-by` de una persona** a los commits de esta sesión (solo la atribución
+  de Claude Code) — queda pendiente que el equipo confirme quién participó y sus correos exactos
+  para completar la autoría antes de cualquier entrega o `push`.
+- **Objetivo:** revisar la experiencia de uso de cada perfil (Vendedor, Diseño, Producción,
+  Operario, Administración) contra lo ya documentado (HU/CP existentes), sin inventar requisitos
+  nuevos, y corregir lo que la revisión encontrara como mejora de usabilidad.
+- **Qué se hizo (ver detalle completo en `docs/CAMBIOS_RESPECTO_AL_DISENO.md`, Fase 4):**
+  - **Fase 0:** capturas reales contra la URL pública (`scripts/ux-capturas-fase0.js`, 36 imágenes
+    en `evidencias/ux_2026-12-05/antes/`) y hallazgos documentados en
+    `evidencias/ux_2026-12-05/HALLAZGOS_UX.md`, con un plan de Fases A/B/C por prioridad.
+  - **Fase A (alta prioridad):** grilla pareja en Ingreso; "Tomar solicitud" navega directo al
+    formulario de enviar propuesta; buscador y contadores en Bandeja de diseño; Materiales
+    reubicado y resaltado tras aprobar; pestaña "Decididas" en Aprobaciones; buscador y rango de
+    fecha en Mis solicitudes; buscador en Panel general (y DEF-61: la descripción nunca se
+    devolvía); buscador y filtros en Usuarios; filtros y paginación en Bitácora.
+  - **Fase B (media prioridad):** auditoría interactiva real de foco de teclado
+    (`scripts/ux-foco-teclado-fase-b.js`, 6/7 OK — la única "FALLA" es un comportamiento nativo de
+    Chromium en `<input type="date">`, no un defecto de la app) y atajos entre pantallas
+    relacionadas (enlace al detalle del trabajo desde "Decidir propuesta"; enlace al trabajo desde
+    cada evento de Bitácora/Novedades).
+  - **Fase C (baja prioridad):** casilla "Solo atrasados" en "Mis actividades" (Operario).
+  - Cada fase se desplegó a AWS (`git archive HEAD` por SSH, reinicio de `sst-kotoduo`) y se
+    reverificó con `scripts/verificacion-qa-funcional-aws.js` contra la URL pública real: 53/53 dos
+    veces (Fase A, la segunda tras agregar paginación a Bitácora) y 53/53 (Fase B); al cerrar la
+    Fase C se amplió el script con dos comprobaciones nuevas para "Solo atrasados" y quedó en
+    55/55. Datos `[QA]` limpiados después de cada verificación, conteo 0 confirmado cada vez.
+  - Capturas "después" contra la URL pública ya con las tres fases desplegadas
+    (`evidencias/ux_2026-12-05/despues/`, 36 imágenes), para comparar contra `antes/`.
+  - `npm run lint` (0 avisos) y `npm run pruebas` (133/133 pruebas, 24 suites, cobertura de líneas
+    98,17 %) en verde antes de cada despliegue.
+  - Durante la sesión se investigó una corrida de pruebas que pareció "colgarse" ~18 minutos; se
+    confirmó que Jest sí había terminado sus 132 pruebas reales en 87 s, pero el `afterAll` de un
+    archivo de prueba falló al intentar `DROP DATABASE ... WITH (FORCE)` (dejó una base huérfana y
+    un handle asíncrono pendiente); se limpió la base huérfana y una corrida inmediata quedó en
+    verde sin ningún cambio de código — se concluyó que fue una contención transitoria de recursos
+    (muchas operaciones SSH/Playwright/despliegue corriendo a la vez en esa sesión), no un defecto
+    reproducible.
+- **Commits generados (rama `feature/funcionalidad-completa`, sin `push`):** `9a11d65`, `2288dcc`,
+  `8453b58`, `16341ab`, `ef75257`, `5713460`, `08669a9`, `2b1a1f8` (DEF-61), `cc41691`, `515feaf`,
+  `935fbcc`, `34323e0`, `f47af37`, `8377c1e`, `e923336`, `d50be9f`, `f6bcd65`, `4b34a85`, y los
+  commits de documentación de cierre de esta misma sesión.
+- **Decisiones tomadas:**
+  - Ningún punto de esta revisión se trató como HU/RF nueva: todo lo que no correspondía a un
+    requisito ya documentado quedó etiquetado "mejora de usabilidad" (ver matriz actualizada en
+    `docs/MATRIZ_HU_PANTALLA_ENDPOINT.md`).
+  - La casilla "Solo atrasados" se implementó como una condición SQL exacta
+    (`fecha_compromiso < CURRENT_DATE`), no como una aproximación de `estaAtrasado()`: se verificó
+    que, para las filas que esta consulta puede devolver (todas `EN_PRODUCCION`), ambas reglas son
+    equivalentes.
+  - La paginación de Bitácora (`{ total, items }` en vez de un arreglo simple) se agregó en la
+    misma Fase A, no se dejó pendiente, porque ya estaba en el plan original de `HALLAZGOS_UX.md`.
+- **Pendientes para la próxima sesión:**
+  - Confirmar quiénes participaron en esta sesión y sus correos exactos, para completar la autoría
+    de estos commits con `Co-authored-by` antes de cualquier Pull Request.
+  - Catalina debe hacer el `push` de la rama y otra integrante distinta de quien programó debe
+    revisar la solicitud de incorporación.
+  - La tarea adicional que pidió la usuaria sobre dos formas de mostrar las bases de datos en vivo
+    (terminal en el navegador vía SSH y túneles locales con interfaz gráfica) quedó explícitamente
+    para después de cerrar por completo este "PROMPT 4"; no se empezó en esta sesión.
