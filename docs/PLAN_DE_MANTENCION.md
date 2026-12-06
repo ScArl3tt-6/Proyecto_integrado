@@ -77,6 +77,7 @@ Tabla 4. Tareas de mantención programadas.
 | 17      | Revisar las versiones con soporte de Node.js, PostgreSQL y MongoDB y planificar actualizaciones mayores                    | Semestral               | Páginas oficiales de cada producto            | Génesis         | Decisión escrita                            | Se implementa  |
 | 18      | Simulacro de recuperación total: instalar desde cero con la guía y restaurar el último respaldo                            | Semestral               | Guía de instalación (sección 8 del Informe 3) | Las tres        | Tiempo total y problemas encontrados        | Se implementa  |
 | 19      | Revisar este plan y las nuevas necesidades de Kotoduo                                                                      | Semestral               | Reunión con Kotoduo                           | Las tres        | Plan actualizado                            | Se implementa  |
+| 20      | Comprobar que `npm run admin:enlace` funciona de verdad (recuperación de acceso de Administración): generarle un enlace a una cuenta de prueba desechable y usarlo | Semestral | `npm run admin:enlace` (cuenta `[QA]`, se limpia después) | Génesis | Resultado en el registro de mantención, sin guardar el enlace | Se implementa (desde el 06-12-2026) |
 
 Tabla 5. Tareas por evento.
 
@@ -87,6 +88,7 @@ Tabla 5. Tareas por evento.
 | Aviso de seguridad crítico en una dependencia | Actualizar, correr las pruebas y publicar                                                                                                                                                       | Génesis                                                     | 72 horas                  |
 | La aplicación no inicia                       | Seguir la lista de arranque de la sección 9 y, si no se resuelve, restaurar el último respaldo                                                                                                  | Quien esté de turno                                         | Hasta 4 horas             |
 | Se pierde o se sospecha filtrada una clave    | Rotar la clave afectada, cerrar sesiones y revisar la Bitácora                                                                                                                                  | Génesis                                                     | El mismo día              |
+| Se pierde el acceso de la única cuenta de Administración | Generar un enlace con `npm run admin:enlace -- --correo <correo>` desde el servidor (o crear una nueva con `npm run admin:crear` si no queda ninguna); ver `docs/ADMINISTRACION_DEL_SISTEMA.md` | Génesis o Catalina, con acceso al servidor | El mismo día |
 
 # 6. Respaldo y recuperación
 

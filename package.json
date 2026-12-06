@@ -11,6 +11,8 @@
     "rendimiento": "node rendimiento/carga.js",
     "demo:sembrar": "node scripts/sembrar-demo.js",
     "demo": "node scripts/arrancar-demo.js",
+    "admin:crear": "node scripts/admin-crear.js",
+    "admin:enlace": "node scripts/admin-enlace.js",
     "db:crear": "node scripts/db/crear-base-postgres.js",
     "db:reiniciar": "node scripts/db/reiniciar-base-postgres.js",
     "mongo:iniciar": "node scripts/db/mongo-iniciar.js",

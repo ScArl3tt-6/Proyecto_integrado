@@ -18,7 +18,7 @@ function crearServicioUsuarios({ pg, bitacora, autenticacion, entorno }) {
   // cuenta queda, en los hechos, "bloqueada" hasta que su dueña entre por el enlace de primer
   // acceso, que crear() entrega junto con el id — mismo mecanismo que
   // generarEnlaceRestablecimiento, para no duplicar nada).
-  async function crear(admin, { nombre, correo, contrasena, rol, area }) {
+  async function crear(admin, { nombre, correo, contrasena, rol, area, tipoEventoPrimerAcceso = 'PRIMER_ACCESO_GENERADO' }) {
     let contrasenaFinal = contrasena;
     if (contrasenaFinal) {
       const politica = validarContrasena(contrasenaFinal, { correo, nombre });
@@ -41,7 +41,12 @@ function crearServicioUsuarios({ pg, bitacora, autenticacion, entorno }) {
     // Solo cuando no se dio una contraseña conocida (la ruta real de Administración, nunca la
     // siembra ni las pruebas): generar un enlace de primer acceso que nadie usará nunca sería ruido.
     if (!contrasena) {
-      const primerAcceso = await generarEnlaceRestablecimiento(admin, idUsuario, { tipoEvento: 'PRIMER_ACCESO_GENERADO' });
+      // Alta por consola (scripts/admin-crear.js: PARTE 2, 06-12-2026), sin ninguna sesión que
+      // actúe: "creado_por" de restablecimiento_contrasena es NOT NULL y referencia a "usuario", así
+      // que el enlace se atribuye a la propia cuenta recién creada (no hay otro admin a quien
+      // atribuírselo cuando es, precisamente, la primera cuenta de la instalación).
+      const quienGenera = admin || { id: idUsuario, rol };
+      const primerAcceso = await generarEnlaceRestablecimiento(quienGenera, idUsuario, { tipoEvento: tipoEventoPrimerAcceso });
       return { idUsuario, ...primerAcceso };
     }
     return { idUsuario };

@@ -58,6 +58,21 @@ npm run demo          # completa SST_JWT_SECRETO si falta y abre la API
 Abre `http://localhost:3000`. Las contraseñas de las cuentas de demostración quedan solo en
 `.demo-credenciales.txt` (se genera de nuevo en cada siembra y nunca se sube al repositorio).
 
+## Administración del sistema
+
+El sistema no trae ninguna cuenta ni contraseña por defecto. Para crear el primer administrador de
+una instalación real (o uno adicional):
+
+```
+npm run admin:crear -- --correo alguien@kotoduo.cl --nombre "Nombre Apellido"
+npm run admin:enlace -- --correo alguien@kotoduo.cl   # recuperación si se pierde el acceso
+```
+
+Ambos exigen acceso al servidor y a las claves de la base (no hay endpoint web para esto) y
+entregan un enlace de un solo uso **solo en la terminal** de quien los ejecuta, nunca en un archivo.
+Detalle completo, qué puede hacer el perfil Administración y por qué este diseño es más seguro:
+`docs/ADMINISTRACION_DEL_SISTEMA.md`.
+
 ## Respaldo y restauración
 
 ```
@@ -119,7 +134,8 @@ reiniciar servicios), `infra/aws/RECURSOS.md` (recursos creados) y `docs/VULNERA
 - `src/middleware`: autenticación, autorización, CSRF, validación y errores
 - `src/modulos`: auth, trabajos, disenos, catalogos, panel, usuarios y auditoria
 - `web`: front-end (HTML, CSS y JavaScript sin build), servido por la misma API
-- `scripts`: siembra y arranque de datos de demostración
+- `scripts`: siembra y arranque de datos de demostración, alta del primer administrador y
+  recuperación de acceso por consola (`admin-crear.js`, `admin-enlace.js`)
 - `scripts/db`: preparación de PostgreSQL y MongoDB reales (roles, privilegios mínimos)
 - `tests`: unitarias, integración y seguridad
 - `rendimiento`: prueba de carga y generación de evidencias

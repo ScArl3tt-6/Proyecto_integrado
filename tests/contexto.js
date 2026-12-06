@@ -158,7 +158,10 @@ async function crearContexto({ envolverMongo, entornoExtra = {} } = {}) {
     if (fallos.length) throw new Error(`cerrar(): ${fallos.join(' | ')}`);
   }
 
-  return { app, pg, mongoDb: db, servicios, usuarios, iniciarSesion, cerrar };
+  // pgUrl/mongoUri/mongoBase/entorno (PARTE 2, 06-12-2026): para que una prueba pueda ejecutar los
+  // scripts de consola (scripts/admin-crear.js, scripts/admin-enlace.js) como procesos hijos,
+  // apuntados a esta MISMA base temporal, en vez de reimplementar su lógica a mano en la prueba.
+  return { app, pg, mongoDb: db, servicios, usuarios, iniciarSesion, cerrar, pgUrl: basePruebaPg.url, mongoUri: requerida('SST_MONGO_PRUEBAS_URI'), mongoBase: nombreBaseMongo, entorno };
 }
 
 // Cabeceras reales (primeros bytes) de archivos válidos, codificadas en base64

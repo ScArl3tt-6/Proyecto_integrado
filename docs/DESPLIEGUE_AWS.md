@@ -217,3 +217,30 @@ quitados y acceso explícito solo para la cuenta de Windows de quien lo generó 
 `Administradores` retienen acceso, como en cualquier archivo de Windows — no se puede quitar eso
 sin ser administrador, y tampoco hace falta: ningún otro usuario de la cuenta de Windows tiene
 acceso). Ese archivo no se sube a ningún repositorio ni se comparte.
+
+## 10. Administración del sistema por consola (06-12-2026)
+
+El sistema no trae ninguna cuenta ni contraseña por defecto (a diferencia del administrador por
+defecto de otros frameworks). Para crear el primer administrador de una instalación real, o
+recuperar el acceso si se pierde, en el servidor (como el usuario `sst`, con acceso a
+`/etc/sst-kotoduo/.env`):
+
+```
+cd /opt/sst-kotoduo
+npm run admin:crear -- --correo alguien@kotoduo.cl --nombre "Nombre Apellido"
+npm run admin:enlace -- --correo alguien@kotoduo.cl   # recuperación si se pierde el acceso
+```
+
+Ambos comandos leen `/etc/sst-kotoduo/.env` igual que el resto de los scripts de `scripts/db/`:
+`/opt/sst-kotoduo/.env` es un symlink hacia ese archivo (ver sección 3), así que `cargarEnv()` (el
+mismo mecanismo que usa `scripts/db/limpiar-datos-qa.js`) lo sigue sin ningún código especial para
+Linux. El enlace de un solo uso que entregan se imprime **solo en esa terminal SSH**, nunca en un
+archivo ni en la Bitácora. No existe ningún endpoint web para ninguno de los dos: exigen el mismo
+nivel de acceso que ya hace falta para leer ese archivo. Detalle completo, qué puede hacer el
+perfil Administración y por qué este diseño es más seguro: `docs/ADMINISTRACION_DEL_SISTEMA.md`.
+
+Verificado contra el servidor real con una cuenta desechable `[QA] admin-prueba@kotoduo.test`:
+creada con `admin:crear`, su enlace usado con Playwright (sin guardarlo) para fijar la contraseña,
+inicio de sesión confirmando que ve Usuarios/Bitácora/Panel general y que puede crear una cuenta,
+`admin:enlace` repetido sobre la misma cuenta, y limpieza al final con
+`scripts/db/limpiar-datos-qa.js`. Detalle en `docs/BITACORA_DE_SESIONES.md`, sesión del 06-12-2026.
