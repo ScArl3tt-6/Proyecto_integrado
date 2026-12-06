@@ -465,3 +465,99 @@ No se borran entradas anteriores aunque algo se corrija después.
   - La tarea adicional que pidió la usuaria sobre dos formas de mostrar las bases de datos en vivo
     (terminal en el navegador vía SSH y túneles locales con interfaz gráfica) quedó explícitamente
     para después de cerrar por completo este "PROMPT 4"; no se empezó en esta sesión.
+
+## Sesión del 06-12-2026 — Bases de datos en vivo para la presentación y corrección del teardown de pruebas
+
+- **Integrantes participantes:** no se indicó en la instrucción de esta sesión; no se agregó
+  ninguna línea `Co-authored-by` de una persona a los commits (solo la atribución de Claude Code).
+- **Objetivo:** dos formas de mostrar las bases reales (RDS y MongoDB propio) funcionando durante
+  la demostración, corregir de raíz un cuelgue repetido del teardown de pruebas (42 min y 18 min
+  reales, ya no se trató como transitorio) y revisar en busca de secretos todo lo que se subiría
+  antes de cualquier `push`.
+- **Qué se hizo:**
+  - **Forma A** (`infra/aws/sql.sh`, `mongo.sh`, `docs/CONSULTAS_SQL_PRESENTACION.sql`): terminal en
+    el navegador, directo en el servidor, con los roles de mínimo privilegio ya existentes. La
+    consulta de llaves foráneas se reescribió contra `pg_constraint`/`pg_class`/`pg_attribute`
+    porque `information_schema.constraint_column_usage` devolvía 0 filas para `sst_app` (la vista
+    solo es visible para el dueño del esquema, no para quien solo tiene privilegio de lectura).
+  - **Forma B** (`infra/aws/tunel-rds.ps1`, `tunel-mongo.ps1`): túneles SSH locales para un cliente
+    gráfico (pgAdmin, Compass), probados de verdad con TLS verificado
+    (`PGHOSTADDR`/`PGHOST` separados para que `verify-full` compare contra el nombre real de RDS,
+    no contra `127.0.0.1`).
+  - **Corrección del teardown de pruebas (causa raíz, no un parche):** sin tiempo límite en las
+    conexiones administrativas de `pg`, sin cortar sesiones (`pg_terminate_backend`) antes de
+    `DROP DATABASE`, y con la limpieza de PostgreSQL y MongoDB corriendo en secuencia, un solo paso
+    que se colgaba bloqueaba el resto de la corrida para siempre. Se agregaron
+    `connectionTimeoutMillis`/`query_timeout`, `pg_terminate_backend` explícito antes del `DROP`, y
+    un límite duro de 15 s por rama de limpieza, corriendo en paralelo (`Promise.allSettled`), en
+    `tests/contexto.js` y en el `afterAll` propio de `tests/integracion/baseRelacional.test.js`.
+  - **Búsqueda de secretos** en la diferencia contra `origin/feature/funcionalidad-completa`: sin
+    gitleaks instalado, se usó una búsqueda de patrones (claves AWS, URIs con usuario y contraseña,
+    el secreto de origen, archivos `.pem`, valores de `.env`); no se encontró nada. Sin `push`.
+- **Commits generados (sin `push`):** `8f2f460` (corrección del teardown), `7ceadd1` (Forma A/B).
+- **Pendientes:** seguía sin confirmarse quiénes participaron en las sesiones de este "PROMPT 4" en
+  adelante, para completar `Co-authored-by` antes de cualquier Pull Request; sigue pendiente que
+  Catalina haga el `push`.
+
+## Sesión del 06-12-2026 — Arreglo del ingreso con modo demostración y administración del sistema por consola
+
+- **Integrantes participantes:** no se indicó en la instrucción de esta sesión; no se agregó
+  ninguna línea `Co-authored-by` de una persona a los commits (solo la atribución de Claude Code) —
+  sigue pendiente que el equipo confirme quién participó y sus correos exactos.
+- **Objetivo:** corregir el desborde de los botones de demostración en la pantalla de ingreso
+  (reportado por el equipo contra la URL pública) y documentar un camino propio, seguro y probado
+  para crear el primer administrador de una instalación real (hoy el único camino era el sembrado
+  de demostración), ya que la comisión evaluadora puede preguntar si el sistema tiene su propio
+  administrador.
+- **PARTE 1 — Ingreso:** la grilla de 3 columnas con `1fr` dejaba crecer una celda más allá de su
+  cupo con una palabra que no podía partirse ("Sublimación"), empujando la tercera columna fuera de
+  la tarjeta (defecto real visto en la URL pública). Corregido con `minmax(0, 1fr)` + `min-width: 0`
+  + `overflow-wrap: anywhere` + `hyphens: auto` (para que "Administración", la única etiqueta que
+  sigue partiéndose en dos líneas a 3 columnas, lo haga en un punto de sílaba legible, no a mitad de
+  letra), etiquetas cortas con el nombre completo en `aria-label`/`title`, y el aviso de modo
+  demostración con el estilo de advertencia del sistema (fondo y borde ámbar, ícono "!"). De paso se
+  encontró y corrigió un defecto preexistente, no relacionado con la demostración: por debajo de
+  759px, `align-items: flex-start` dejaba a `main#app` con un ancho "shrink-to-fit" que a 344px
+  resultaba unos px mayor que el viewport, con desplazamiento horizontal en toda la página. Prueba
+  automática nueva (`scripts/ux-ingreso-sin-desborde.js`) a 1280/1024/768/390/344 px, con y sin modo
+  demostración; capturas revisadas una por una en `evidencias/ux_2026-12-06/login/`.
+- **PARTE 2 — Administración por consola:** `npm run admin:crear -- --correo <correo> --nombre
+  <nombre>` (cuenta ADMINISTRADOR/Administración sin contraseña, con un enlace de primer acceso de
+  un solo uso impreso solo en la terminal, idempotente, evento `CUENTA_CREADA_POR_CONSOLA`) y
+  `npm run admin:enlace -- --correo <correo>` (recuperación de acceso, evento
+  `ENLACE_GENERADO_POR_CONSOLA`). Ninguno de los dos tiene endpoint web. `servicioUsuarios.crear()`
+  gana un parámetro opcional (`tipoEventoPrimerAcceso`) y, sin sesión que actúe, atribuye el enlace
+  a la propia cuenta nueva (`creado_por` es `NOT NULL` y FK a `usuario`): no cambia nada para los
+  llamados existentes. Documentado en `docs/ADMINISTRACION_DEL_SISTEMA.md` (nuevo) y referenciado
+  desde `README.md`, `docs/DESPLIEGUE_AWS.md`, `docs/PLAN_DE_MANTENCION.md` (recuperación de acceso
+  y tarea semestral nueva de comprobar `admin:enlace`) y `docs/VULNERABILIDADES_CONOCIDAS.md` (el
+  modo demostración sigue siendo el único camino de cuentas con contraseñas conocidas por el
+  equipo). Pruebas de integración nuevas (`tests/integracion/adminConsola.test.js`) ejecutan los dos
+  scripts como procesos reales contra la base temporal de pruebas.
+- **Verificación en el servidor real:** desplegado con `git archive HEAD` por SSH y reinicio de
+  `sst-kotoduo`. Se creó con `admin:crear` la cuenta desechable `qa-admin-prueba@kotoduo.test`; su
+  enlace de primer acceso (nunca impreso ni guardado en el repositorio) se usó con Playwright para
+  fijar la contraseña; se confirmó que ve Panel general, Bitácora y Usuarios, y que puede crear una
+  cuenta; se comprobó también `admin:enlace` sobre esa misma cuenta; se desactivó con la cuenta de
+  demostración de Administración (una cuenta no puede desactivarse a sí misma). Se repitió la
+  prueba de no desborde del ingreso contra la URL pública real (5/5 anchos en verde,
+  `evidencias/ux_2026-12-06/login-aws/`).
+  - Dos defectos encontrados y corregidos durante esta verificación en vivo (no en el ambiente
+    local, que no los mostraba): `scripts/db/limpiar-datos-qa.js` fallaba con una violación de
+    llave foránea al borrar dos cuentas `[QA]` donde una era `creado_por` del enlace de la otra
+    (agregado un `DELETE` explícito de `restablecimiento_contrasena` por `creado_por` antes de
+    borrar los usuarios); y `scripts/ux-ingreso-sin-desborde.js` daba un falso "modo demostración
+    apagado" contra la URL pública por la latencia real de red (agregada una espera de hasta 5 s).
+  - Datos `[QA]` limpiados al final con `scripts/db/limpiar-datos-qa.js`: conteo 0 confirmado en las
+    cinco categorías. Modo demostración confirmado encendido al cerrar (`GET /api/demo/cuentas`
+    responde 200).
+  - `npm run lint` (0 avisos) y `npm run pruebas` (137/137, 25 suites, cobertura de líneas 95,1 %
+    statements / 98,17 % líneas) en verde antes de cada despliegue.
+- **Commits generados (rama `feature/funcionalidad-completa`, sin `push`):** `203319c` (PARTE 1),
+  `611f421` (PARTE 2), `b61cd15` (correcciones halladas en la verificación en vivo).
+- **Pendientes para la próxima sesión:**
+  - Confirmar quiénes participaron en esta sesión y sus correos exactos, para completar la autoría
+    de todos los commits de este "PROMPT 4" en adelante con `Co-authored-by` antes de cualquier
+    Pull Request.
+  - Catalina debe hacer el `push` de la rama y otra integrante distinta de quien programó debe
+    revisar la solicitud de incorporación.
