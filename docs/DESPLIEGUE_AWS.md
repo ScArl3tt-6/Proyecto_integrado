@@ -141,3 +141,79 @@ PostgreSQL y el usuario administrador de MongoDB (`scripts/db/limpiar-datos-qa.j
 `infra/aws/limpiar-datos-qa.sh`), confirmado en 0 con conteos; no hizo falta el script de respaldo
 (`reiniciar-datos-demo.sh`) porque el aislamiento por prefijo alcanzó. Detalle completo en
 `docs/BITACORA_DE_SESIONES.md`, sesión del 05-12-2026.
+
+## 9. Mostrar las bases de datos en vivo durante la presentación (06-12-2026)
+
+Dos formas de mostrar las bases reales (RDS y el MongoDB propio) funcionando, ambas contra los
+datos reales en la nube (nunca una copia local). Ninguna de las dos imprime ni muestra la
+contraseña de `sst_app` (PostgreSQL) ni de `sst_admin` (MongoDB) en pantalla.
+
+### Forma A (principal): terminal en el navegador, directo en el servidor
+
+Dos scripts quedaron en el servidor, en `/home/ubuntu/` (no en el repositorio: son específicos de
+esta EC2 y no tienen sentido fuera de ella), ejecutables solo por `ubuntu` (permisos `700`):
+
+- **`sql.sh`**: abre `psql` contra la RDS real como `sst_app`, con `sslmode=verify-full` (la misma
+  verificación completa de certificado que usa la aplicación real, contra
+  `/etc/sst-kotoduo/rds-global-bundle.pem`). Lee `SST_PG_URL` y `SST_PG_CA` de
+  `/etc/sst-kotoduo/.env` con `sudo` (ese archivo es `600`, dueño `sst`; `ubuntu` tiene sudo sin
+  contraseña ya configurado, pero no puede leerlo directo). El paquete de la entidad certificadora
+  es público (no es un secreto), pero vive dentro de `/etc/sst-kotoduo/` (carpeta `750`, dueño
+  `sst`) y por eso tampoco es legible directo por `ubuntu`; `sql.sh` lo copia una sola vez a
+  `~/.sst-rds-ca.pem` la primera vez que se ejecuta.
+- **`mongo.sh`**: abre `mongosh` contra el MongoDB propio de la EC2 (127.0.0.1:27027) como
+  `sst_admin` (rol `root` sobre `admin`). Lee la contraseña de
+  `/opt/sst-kotoduo/.mongo-admin-credenciales.txt` (también `600`, dueño `sst`) con `sudo`.
+
+`docs/CONSULTAS_SQL_PRESENTACION.sql` (nuevo: no existía antes de esta sesión) se copió a
+`/home/ubuntu/consultas.sql`, para ejecutarlo con `\i consultas.sql` desde dentro de `psql` (tras
+abrir `sql.sh`). Son 12 consultas de solo lectura (ninguna cambia nada en la base real): catálogo
+de tablas, roles/áreas normalizados, un trabajo con su join completo, etapas de un trabajo real,
+el flujo configurable por tipo de trabajo, trabajos agrupados por estado, atrasados, materiales,
+diseños con su decisión, personal por rol/área, índices reales y claves foráneas declaradas.
+
+**Las 12 se ejecutaron contra la RDS real** (no se inventó ningún resultado) y una falló en el
+primer intento: la consulta de claves foráneas, escrita con
+`information_schema.constraint_column_usage`, devolvía **0 filas** aunque las 18 claves foráneas
+sí existen. Causa real, confirmada probando en la base: esa vista de `information_schema` solo
+muestra las columnas referenciadas de las tablas que el rol conectado *posee*, no basta con que
+pueda leerlas — con `sst_app` (que no es dueño del esquema, `sst_propietario` lo es) queda vacía
+sin ningún error. Se corrigió reescribiéndola sobre el catálogo real (`pg_constraint`, `pg_class`,
+`pg_attribute`), que no tiene ese filtro: confirmado con las 18 filas completas. Queda así en
+`docs/CONSULTAS_SQL_PRESENTACION.sql` (la versión que se copia a `consultas.sql`).
+
+El rango CIDR público del servicio `EC2_INSTANCE_CONNECT` en `us-east-1` (por si se necesita abrir
+acceso temporal sin la llave `.pem`, consultado en `https://ip-ranges.amazonaws.com/ip-ranges.json`
+el 06-12-2026): **`18.206.107.24/29`**.
+
+### Forma B (con interfaz gráfica): túneles SSH locales
+
+Dos scripts de PowerShell en el repositorio (`infra/aws/`), para usar con un cliente gráfico
+(pgAdmin, MongoDB Compass) desde Windows, sin exponer ningún puerto de base de datos a Internet:
+
+- **`infra/aws/tunel-rds.ps1`**: `ssh -L <puerto-local>:<endpoint-RDS>:5432`. Puerto local por
+  defecto **5433**, como se pidió; en esta máquina específica ese puerto ya lo usa otra instalación
+  local de PostgreSQL (`postgresql-x64-18`), así que la prueba real se hizo con
+  `-PuertoLocal 5434` (el script acepta ese parámetro). Antes de usarlo en otra máquina, confirma
+  que el puerto por defecto esté libre.
+- **`infra/aws/tunel-mongo.ps1`**: `ssh -L 28027:127.0.0.1:27027`. Puerto 28027 confirmado libre.
+
+**Probados de verdad** (no solo revisados): con el túnel de RDS abierto, `psql` conectó como
+`sst_app` con TLS verificado (`ssl = t` en `pg_stat_ssl`). La verificación completa del certificado
+(`sslmode=verify-full`) exige que el nombre del servidor coincida con el del certificado — y por
+túnel uno se conecta a `127.0.0.1`, no al nombre real —, así que para verificación completa de
+verdad hace falta separar la dirección de conexión del nombre a verificar: `PGHOSTADDR=127.0.0.1`
+(adónde conectarse) junto con `PGHOST=<endpoint real de RDS>` (contra qué nombre verificar el
+certificado) y `PGSSLMODE=verify-full`. Con un cliente gráfico que no permite esa separación (como
+pgAdmin), la alternativa documentada es `sslmode=verify-ca` (valida igual la entidad certificadora,
+sin la coincidencia exacta de nombre). Con el túnel de Mongo abierto, `mongosh` autenticó
+correctamente como `sst_admin` contra `127.0.0.1:28027`.
+
+Las credenciales de `sst_app` y `sst_admin` (las contraseñas reales, a diferencia de la Forma A,
+porque aquí hace falta escribirlas a mano en el cliente gráfico) quedaron en
+`%USERPROFILE%\sst-claves-bases.txt` — **fuera del repositorio**, con los permisos heredados
+quitados y acceso explícito solo para la cuenta de Windows de quien lo generó (`icacls
+/inheritance:r` + `/grant:r <usuario>:(R,W)`; además de esa cuenta, solo `SYSTEM` y
+`Administradores` retienen acceso, como en cualquier archivo de Windows — no se puede quitar eso
+sin ser administrador, y tampoco hace falta: ningún otro usuario de la cuenta de Windows tiene
+acceso). Ese archivo no se sube a ningún repositorio ni se comparte.
