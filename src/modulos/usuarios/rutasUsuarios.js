@@ -16,13 +16,23 @@ const esquemaNuevo = z.strictObject({
   area: areas.optional(),
 });
 const esquemaPerfil = z.strictObject({ rol: roles, area: areas.optional() });
+// Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): buscador y filtro por rol, área
+// y estado en "Usuarios", para acotar la lista a medida que crece el personal.
+const esquemaListadoUsuarios = z.strictObject({
+  busqueda: z.string().trim().min(1).max(60).optional(),
+  rol: roles.optional(),
+  area: areas.optional(),
+  // z.coerce.boolean() no sirve aquí: Boolean("false") da true (cualquier texto no vacío es
+  // verdadero), así que "activo=false" filtraría igual que "activo=true".
+  activo: z.enum(['true', 'false']).transform((v) => v === 'true').optional(),
+});
 
 function rutasUsuarios({ usuarios }) {
   const r = express.Router();
   r.use(autorizar('USUARIO_GESTIONAR'));
 
-  r.get('/', async (req, res) => {
-    res.json(await usuarios.listar());
+  r.get('/', validar(esquemaListadoUsuarios, 'query'), async (req, res) => {
+    res.json(await usuarios.listar(req.datos.query));
   });
 
   r.post('/', validar(esquemaNuevo), async (req, res) => {

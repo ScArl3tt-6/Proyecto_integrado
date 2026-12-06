@@ -1,7 +1,9 @@
 import { api, ApiError } from '../api.js';
 import { el, vaciar, aviso, abrirDialogoConfirmacion, etiquetaCampo, describirErrorApi, conEspera, menuAcciones } from '../ui.js';
-import { estadoVacio, estadoCarga, estadoError, formatoFechaHora, filaEvento } from '../componentes.js';
+import { estadoVacio, estadoCarga, estadoError, formatoFechaHora, filaEvento, barraFiltros } from '../componentes.js';
 import { ROL_TEXTO, AREAS_POR_ROL } from '../permisos.js';
+
+const TODAS_LAS_AREAS = [...new Set(Object.values(AREAS_POR_ROL).flat())].sort();
 
 const CAMPOS_CREAR_CUENTA = { nombre: 'Nombre', correo: 'Correo', rol: 'Rol', area: 'Área' };
 
@@ -53,6 +55,16 @@ export function renderUsuarios(main, sesion, irA) {
     botonCrear,
   );
 
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): buscador por nombre/correo y
+  // filtro por rol, área y estado, para acotar la lista a medida que crece el personal.
+  const campoBusqueda = el('input', { id: 'busqueda-usuarios', type: 'search', placeholder: 'Ej.: María Soto o maria@kotoduo.test' });
+  const filtroRol = el('select', { id: 'filtro-rol-usuarios' }, el('option', { value: '' }, 'Todos los roles'),
+    ...ROLES.map((r) => el('option', { value: r }, ROL_TEXTO[r])));
+  const filtroArea = el('select', { id: 'filtro-area-usuarios' }, el('option', { value: '' }, 'Todas las áreas'),
+    ...TODAS_LAS_AREAS.map((a) => el('option', { value: a }, a)));
+  const filtroEstado = el('select', { id: 'filtro-estado-usuarios' },
+    el('option', { value: '' }, 'Todos los estados'), el('option', { value: 'true' }, 'Activas'), el('option', { value: 'false' }, 'Inactivas'));
+
   const listaNodo = el('div', { class: 'lista-trabajos' });
 
   main.appendChild(
@@ -61,10 +73,20 @@ export function renderUsuarios(main, sesion, irA) {
       el('h2', {}, 'Crear cuenta'),
       el('div', { class: 'tarjeta' }, formAlta),
       el('h2', {}, 'Cuentas'),
+      barraFiltros(
+        el('div', { class: 'campo' }, etiquetaCampo('Buscar por nombre o correo', { for: 'busqueda-usuarios', opcional: true }), campoBusqueda),
+        el('div', { class: 'campo' }, el('label', { for: 'filtro-rol-usuarios' }, 'Rol'), filtroRol),
+        el('div', { class: 'campo' }, el('label', { for: 'filtro-area-usuarios' }, 'Área'), filtroArea),
+        el('div', { class: 'campo' }, el('label', { for: 'filtro-estado-usuarios' }, 'Estado'), filtroEstado),
+      ),
       listaNodo,
     ),
   );
 
+  campoBusqueda.addEventListener('input', conEspera(cargar));
+  filtroRol.addEventListener('change', cargar);
+  filtroArea.addEventListener('change', cargar);
+  filtroEstado.addEventListener('change', cargar);
   cargar();
 
   function limpiarErroresAlta() {
@@ -121,9 +143,17 @@ export function renderUsuarios(main, sesion, irA) {
     vaciar(listaNodo);
     listaNodo.appendChild(estadoCarga());
     try {
-      const usuarios = await api.get('/usuarios');
+      const parametros = new URLSearchParams();
+      if (campoBusqueda.value.trim()) parametros.set('busqueda', campoBusqueda.value.trim());
+      if (filtroRol.value) parametros.set('rol', filtroRol.value);
+      if (filtroArea.value) parametros.set('area', filtroArea.value);
+      if (filtroEstado.value) parametros.set('activo', filtroEstado.value);
+      const usuarios = await api.get(`/usuarios${parametros.toString() ? `?${parametros}` : ''}`);
       vaciar(listaNodo);
-      if (!usuarios.length) { listaNodo.appendChild(estadoVacio('No hay cuentas registradas.')); return; }
+      if (!usuarios.length) {
+        listaNodo.appendChild(estadoVacio(parametros.toString() ? 'No hay cuentas que coincidan con lo buscado.' : 'No hay cuentas registradas.'));
+        return;
+      }
       listaNodo.appendChild(el('table', { class: 'tabla-simple' },
         el('thead', {}, el('tr', {}, el('th', {}, 'Nombre'), el('th', {}, 'Correo'), el('th', {}, 'Rol'), el('th', {}, 'Área'), el('th', {}, 'Estado'), el('th', {}, 'Último acceso'), el('th', {}, 'Acciones'))),
         el('tbody', {}, ...usuarios.map((u) => fila(u))),

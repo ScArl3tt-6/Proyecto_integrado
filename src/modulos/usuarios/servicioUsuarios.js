@@ -78,15 +78,38 @@ function crearServicioUsuarios({ pg, bitacora, autenticacion, entorno }) {
     return resultado;
   }
 
-  // Lista de cuentas para Administración: sin hash de contraseña, con bloqueo vigente y último acceso
-  async function listar() {
+  // Lista de cuentas para Administración: sin hash de contraseña, con bloqueo vigente y último
+  // acceso. "busqueda"/"rol"/"area"/"activo" (Fase A de la revisión de UX, Prompt 4, 05-12-2026):
+  // Administración lo pidió para acotar la lista a medida que crece el personal.
+  async function listar({ busqueda, rol, area, activo } = {}) {
+    const condiciones = [];
+    const valores = [];
+    if (busqueda) {
+      valores.push(`%${busqueda}%`);
+      condiciones.push(`(u.nombre ILIKE $${valores.length} OR u.correo ILIKE $${valores.length})`);
+    }
+    if (rol) {
+      valores.push(rol);
+      condiciones.push(`r.nombre = $${valores.length}`);
+    }
+    if (area) {
+      valores.push(area);
+      condiciones.push(`a.nombre = $${valores.length}`);
+    }
+    if (activo !== undefined) {
+      valores.push(activo);
+      condiciones.push(`u.activo = $${valores.length}`);
+    }
+    const whereSql = condiciones.length ? `WHERE ${condiciones.join(' AND ')}` : '';
     const { rows } = await pg.query(
       `SELECT u.id_usuario, u.nombre, u.correo, r.nombre AS rol, a.nombre AS area, u.activo, u.mfa_habilitado,
               (u.bloqueado_hasta IS NOT NULL AND u.bloqueado_hasta > now()) AS bloqueado
          FROM usuario u
          JOIN rol r ON r.id_rol = u.id_rol
          LEFT JOIN area a ON a.id_area = u.id_area
+        ${whereSql}
         ORDER BY u.nombre`,
+      valores,
     );
     const ultimos = await bitacora.ultimosAccesos(rows.map((u) => u.id_usuario));
     return rows.map((u) => ({ ...u, ultimoAcceso: ultimos[u.id_usuario] || null }));

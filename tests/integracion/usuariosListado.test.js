@@ -21,6 +21,33 @@ describe('Listado de cuentas de Administración', () => {
     expect((await jorge.get('/api/usuarios')).status).toBe(403);
   });
 
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): Administración pidió poder
+  // acotar la lista de cuentas por nombre/correo, rol, área y estado a medida que crece el personal.
+  test('CP-105 "Usuarios" admite buscador por nombre/correo y filtro por rol, área y estado', async () => {
+    const porNombre = await koto.get('/api/usuarios?busqueda=Jorge');
+    expect(porNombre.body.map((u) => u.nombre)).toEqual(['Jorge Saavedra']);
+
+    const porCorreo = await koto.get('/api/usuarios?busqueda=valentina@');
+    expect(porCorreo.body.map((u) => u.nombre)).toEqual(['Valentina Rojas']);
+
+    const porRol = await koto.get('/api/usuarios?rol=OPERARIO');
+    expect(porRol.body.map((u) => u.nombre).sort()).toEqual(['Camila Soto', 'Luis Cárdenas']);
+
+    const porArea = await koto.get('/api/usuarios?area=Bordado');
+    expect(porArea.body.map((u) => u.nombre)).toEqual(['Luis Cárdenas']);
+
+    const activas = await koto.get('/api/usuarios?activo=true');
+    expect(activas.body.every((u) => u.activo)).toBe(true);
+    const inactivas = await koto.get('/api/usuarios?activo=false');
+    expect(inactivas.body).toEqual([]);
+    await koto.patch(`/api/usuarios/${ctx.usuarios.luis.idUsuario}/estado`, { activo: false });
+    const inactivasOtraVez = await koto.get('/api/usuarios?activo=false');
+    expect(inactivasOtraVez.body.map((u) => u.nombre)).toEqual(['Luis Cárdenas']);
+    await koto.patch(`/api/usuarios/${ctx.usuarios.luis.idUsuario}/estado`, { activo: true }); // deja el estado como lo encontró, para el resto de las pruebas de este archivo
+
+    expect((await koto.get('/api/usuarios?rol=NO-EXISTE')).status).toBe(400);
+  });
+
   // Punto 7 de la revisión del equipo (19-11-2026): Administración ya no fija ni conoce ninguna
   // contraseña; la ruta ni siquiera acepta ese campo, y crear una cuenta entrega de una vez un
   // enlace de primer acceso (mismo mecanismo que restablecer la contraseña).
