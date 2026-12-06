@@ -35,8 +35,11 @@ async function principal() {
     await page.goto(`${URL_BASE}/`);
     await page.getByRole('heading', { name: 'SST Kotoduo' }).waitFor({ state: 'visible', timeout: 8000 });
 
+    // El grupo de demostración llega con un api.get() propio (ver ingreso.js): esperar un poco
+    // antes de concluir que no está (evita un falso "apagado" por la latencia real de la red,
+    // sobre todo contra la URL pública en AWS).
     const grupoDemo = page.getByRole('group', { name: 'Cuentas de demostración' });
-    const hayDemo = await grupoDemo.count() > 0 && await grupoDemo.isVisible().catch(() => false);
+    const hayDemo = await grupoDemo.waitFor({ state: 'visible', timeout: 5000 }).then(() => true).catch(() => false);
 
     if (MODO_DEMO_ESPERADO && !hayDemo) {
       fallas.push(`${ancho}px: se esperaba el modo demostración encendido, pero no aparecieron los botones.`);

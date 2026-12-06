@@ -73,10 +73,19 @@ async function limpiarPostgres(pg, { idsTrabajo, idsUsuario }) {
     await pg.query('DELETE FROM trabajo WHERE id_trabajo = ANY($1)', [idsTrabajo]);
   }
   if (idsUsuario.length) {
-    // sesion y restablecimiento_contrasena se borran solos (ON DELETE CASCADE desde usuario). Si
-    // alguna de estas cuentas quedó como vendedor/responsable/diseñador/aprobador de un trabajo que
-    // NO tenía el prefijo "[QA] " en su descripción, esto falla con una violación de llave foránea
-    // en vez de borrar a medias — señal de que ese trabajo también debería haberse marcado.
+    // restablecimiento_contrasena.creado_por (NOT NULL, FK a usuario, sin CASCADE a propósito: ver
+    // src/db/esquema.sql) registra quién generó cada enlace — con admin-crear.js (PARTE 2,
+    // 06-12-2026) puede ser la propia cuenta nueva (alta por consola, sin sesión que actúe) o, como
+    // aquí, una cuenta [QA] que a su vez creó OTRA cuenta [QA] desde la pantalla "Usuarios" durante
+    // la verificación en vivo: sin este DELETE, borrar esa cuenta como "creado_por" de un enlace
+    // ajeno que todavía no se borró (aunque también sea [QA] y esté en esta misma lista) viola la
+    // llave foránea. id_usuario del propio enlace se borra solo (ON DELETE CASCADE desde usuario).
+    await pg.query('DELETE FROM restablecimiento_contrasena WHERE creado_por = ANY($1)', [idsUsuario]);
+    // sesion y restablecimiento_contrasena (por id_usuario) se borran solos (ON DELETE CASCADE
+    // desde usuario). Si alguna de estas cuentas quedó como vendedor/responsable/diseñador/aprobador
+    // de un trabajo que NO tenía el prefijo "[QA] " en su descripción, esto falla con una violación
+    // de llave foránea en vez de borrar a medias — señal de que ese trabajo también debería haberse
+    // marcado.
     await pg.query('DELETE FROM usuario WHERE id_usuario = ANY($1)', [idsUsuario]);
   }
 }
