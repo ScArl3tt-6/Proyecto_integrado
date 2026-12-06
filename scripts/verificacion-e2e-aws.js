@@ -139,13 +139,9 @@ async function principal() {
       const tarjetaPorTomar = page.locator('article.tarjeta-trabajo').filter({ hasText: codigo });
       await tarjetaPorTomar.getByRole('button', { name: 'Tomar solicitud' }).click();
       await page.getByRole('button', { name: 'Tomar', exact: true }).click(); // confirmación del diálogo
-      await page.waitForTimeout(500);
-
-      // Tras tomarla, la misma tarjeta (ya en "En diseño") trae el enlace "Enviar propuesta":
-      // se busca de nuevo, dentro de ESTA tarjeta (puede haber otros trabajos de demostración en
-      // el mismo estado, con su propio enlace).
-      const tarjetaEnDiseno = page.locator('article.tarjeta-trabajo').filter({ hasText: codigo });
-      await tarjetaEnDiseno.getByRole('link', { name: 'Enviar propuesta' }).click();
+      // Fase A de la revisión de UX (Prompt 4, 05-12-2026): al confirmar, navega directo al
+      // formulario de la propuesta, sin volver a la bandeja ni pedir un segundo clic en "Enviar
+      // propuesta" (hallazgo de Fase 0: un paso de más).
       await page.waitForURL(/#\/disenos\//, { timeout: 8000 });
 
       const pdfTemporal = path.join(os.tmpdir(), `sst-verificacion-${Date.now()}.pdf`);

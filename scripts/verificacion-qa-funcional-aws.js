@@ -156,10 +156,9 @@ async function principal() {
       await esperarEstado(tarjetaPorTomar, 'visible', 8000);
       await tarjetaPorTomar.getByRole('button', { name: 'Tomar solicitud' }).click();
       await page.getByRole('button', { name: 'Tomar', exact: true }).click();
-      await page.waitForTimeout(500);
-
-      const tarjetaEnDiseno = page.locator('article.tarjeta-trabajo', { hasText: codigo });
-      await tarjetaEnDiseno.getByRole('link', { name: 'Enviar propuesta' }).click();
+      // Fase A de la revisión de UX (Prompt 4, 05-12-2026): ahora navega directo al formulario de
+      // la propuesta al confirmar, sin volver a la bandeja ni pedir un segundo clic en "Enviar
+      // propuesta" (hallazgo de Fase 0: un paso de más).
       await page.waitForURL(/#\/disenos\//, { timeout: 8000 });
 
       const pdfTemporal = path.join(os.tmpdir(), `sst-qa-funcional-${sello}.pdf`);
