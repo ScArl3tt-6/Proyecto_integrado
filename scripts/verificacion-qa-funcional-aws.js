@@ -249,6 +249,19 @@ async function principal() {
 
         const tarjeta = page.locator('article.tarjeta-actividad', { hasText: codigo });
         await esperarEstado(tarjeta, 'visible', 8000);
+
+        // Fase C de la revisión de UX por perfil (Prompt 4, 06-12-2026): casilla "Solo atrasados".
+        // El trabajo QA tiene fecha comprometida a futuro, así que marcar la casilla debe ocultarlo.
+        await page.getByLabel('Solo atrasados').check();
+        await page.waitForTimeout(600);
+        const ocultoAlFiltrar = await esperarEstado(tarjeta, 'hidden', 4000);
+        registrar('Operario', 'La casilla "Solo atrasados" oculta un trabajo no atrasado', ocultoAlFiltrar);
+        await captura(page, 'operario-solo-atrasados-filtrado');
+        await page.getByLabel('Solo atrasados').uncheck();
+        await page.waitForTimeout(600);
+        const vuelveAlDesmarcar = await esperarEstado(tarjeta, 'visible', 4000);
+        registrar('Operario', 'Al desmarcar "Solo atrasados" el trabajo vuelve a aparecer', vuelveAlDesmarcar);
+
         await tarjeta.getByRole('button', { name: 'Comenzar etapa' }).click();
         await page.waitForTimeout(800);
         const tarjetaActualizada = page.locator('article.tarjeta-actividad', { hasText: codigo });

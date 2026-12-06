@@ -1,0 +1,332 @@
+[
+  {
+    "seccion": "Ingreso",
+    "nombre": "GET /api/demo/cuentas responde 200 (modo demo encendido)",
+    "ok": true,
+    "detalle": "status=200"
+  },
+  {
+    "seccion": "Ingreso",
+    "nombre": "Clave incorrecta muestra un mensaje único",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Mobile",
+    "nombre": "Pantalla de ingreso usable a 390px de ancho",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Mobile",
+    "nombre": "Pantalla de ingreso usable a 344px de ancho",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "Tras ingresar, llega a \"Mis solicitudes\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "Crea una solicitud nueva (\"Nueva solicitud\")",
+    "ok": true,
+    "detalle": "KT-2026-0008"
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "Ve el detalle de su propia solicitud",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "Pantalla \"Novedades\" visible",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "Pantalla \"Mi cuenta\" visible",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "\"Mi cuenta\" muestra el formulario de cambiar contraseña",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "\"Mi cuenta\" muestra \"Cerrar sesión\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "Sin permiso en \"/usuarios\" (\"No tienes permiso\")",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Vendedor",
+    "nombre": "Sin errores de consola durante el recorrido",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "Tras ingresar, llega a \"Bandeja de diseño\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "Toma la solicitud y envía la propuesta con un PDF",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "Pantalla \"Novedades\" visible",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "Pantalla \"Mi cuenta\" visible",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "\"Mi cuenta\" muestra el formulario de cambiar contraseña",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "\"Mi cuenta\" muestra \"Cerrar sesión\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "Sin permiso en \"/panel\" (\"No tienes permiso\")",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "Sin permiso en \"/usuarios\" (\"No tienes permiso\")",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Diseño",
+    "nombre": "Sin errores de consola durante el recorrido",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Tras ingresar, llega a \"Aprobaciones\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Aprueba la propuesta (\"Decidir propuesta\")",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Registra un material en el detalle del trabajo",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Detiene el trabajo desde su detalle",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Reanuda el trabajo tras detenerlo",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Pantalla \"Panel general\" visible",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "El trabajo QA aparece en \"Panel general\" (grupo En curso)",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Pantalla \"Mi cuenta\" visible",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "\"Mi cuenta\" muestra el formulario de cambiar contraseña",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "\"Mi cuenta\" muestra la sección de verificación en dos pasos (rol con MFA disponible)",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "\"Mi cuenta\" muestra \"Cerrar sesión\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Sin permiso en \"/nueva-solicitud\" (\"No tienes permiso\")",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Producción",
+    "nombre": "Sin errores de consola durante el recorrido",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Operario",
+    "nombre": "Tras ingresar, llega a \"Mis actividades\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Operario",
+    "nombre": "La casilla \"Solo atrasados\" oculta un trabajo no atrasado",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Operario",
+    "nombre": "Al desmarcar \"Solo atrasados\" el trabajo vuelve a aparecer",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Operario",
+    "nombre": "Comienza y completa su etapa",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Operario",
+    "nombre": "Sin permiso en \"/panel\" (\"No tienes permiso\")",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Operario",
+    "nombre": "Sin errores de consola (1280px)",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Mobile",
+    "nombre": "\"Mis actividades\" usable a 390px de ancho",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Operario",
+    "nombre": "Sin errores de consola (390px)",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Mobile",
+    "nombre": "\"Mis actividades\" usable a 344px de ancho",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Operario",
+    "nombre": "Sin errores de consola (344px)",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "Tras ingresar, llega a \"Panel general\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "Pantalla \"Usuarios\" visible",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "Filtra la bitácora por el código del trabajo QA",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "La bitácora muestra eventos del trabajo QA",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "Pantalla \"Mi cuenta\" visible",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "\"Mi cuenta\" muestra el formulario de cambiar contraseña",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "\"Mi cuenta\" muestra la sección de verificación en dos pasos (rol con MFA disponible)",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "\"Mi cuenta\" muestra \"Cerrar sesión\"",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "Sin permiso en \"/nueva-solicitud\" (\"No tienes permiso\")",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "seccion": "Administración",
+    "nombre": "Sin errores de consola durante el recorrido",
+    "ok": true,
+    "detalle": ""
+  }
+]
