@@ -64,13 +64,29 @@ function rutasUsuarios({ usuarios }) {
   return r;
 }
 
+// Tipos de evento de la bitácora que pueden estar ligados a un trabajo (ver entidad.tipo ===
+// 'trabajo' en src/modulos/*; coincide con TEXTO_EVENTO en web/js/componentes.js). Fase A de la
+// revisión de UX por perfil (Prompt 4, 05-12-2026): filtro por tipo en "/auditoria/recientes".
+const tiposEventoTrabajo = z.enum([
+  'TRABAJO_CREADO', 'DISENO_INICIADO', 'DISENO_ENVIADO', 'DISENO_APROBADO', 'DISENO_RECHAZADO',
+  'ETAPA_INICIADA', 'ETAPA_COMPLETADA', 'ETAPA_LIBERADA', 'TRABAJO_DETENIDO', 'TRABAJO_REANUDADO',
+  'MATERIAL_REGISTRADO',
+]);
+const esquemaRecientes = z.strictObject({
+  limite: z.coerce.number().int().min(1).max(100).default(30),
+  tipo: tiposEventoTrabajo.optional(),
+  idUsuario: z.coerce.number().int().positive().optional(),
+  fechaDesde: z.iso.date().optional(),
+  fechaHasta: z.iso.date().optional(),
+}).refine((d) => !d.fechaDesde || !d.fechaHasta || d.fechaDesde <= d.fechaHasta, { path: ['fechaHasta'], message: 'La fecha final debe ser igual o posterior a la inicial' });
+
 function rutasAuditoria({ bitacora }) {
   const r = express.Router();
   // Montada antes que "/trabajos/:codigo" no hace falta aquí (son rutas distintas), pero si
   // alguna vez calzaran, esta debe ir primero para que "/recientes" no se intente leer como código.
   r.get('/recientes', autorizar('AUDITORIA_VER'),
-    validar(z.strictObject({ limite: z.coerce.number().int().min(1).max(100).default(30) }), 'query'),
-    async (req, res) => res.json(await bitacora.consultarRecientes(req.datos.query.limite)));
+    validar(esquemaRecientes, 'query'),
+    async (req, res) => res.json(await bitacora.consultarRecientes(req.datos.query)));
   r.get('/trabajos/:codigo', autorizar('AUDITORIA_VER'),
     validar(z.strictObject({ codigo: z.string().regex(/^KT-\d{4}-\d{4}$/) }), 'params'),
     async (req, res) => res.json(await bitacora.consultarPorTrabajo(req.datos.params.codigo)));

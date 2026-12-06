@@ -165,6 +165,35 @@ describe('Pruebas de integración - flujo completo de un trabajo de bordado', ()
     const recientes = await koto.get('/api/auditoria/recientes?limite=1');
     expect(recientes.body[0].usuario).toMatchObject({ id: 999999, rol: 'VENDEDOR', nombre: null });
   });
+
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): Administración pidió acotar
+  // "/auditoria/recientes" por tipo de evento, por quién lo hizo y por rango de fechas, además del
+  // filtro por trabajo que ya existía (consultarPorTrabajo).
+  test('CP-106 "/auditoria/recientes" admite filtro por tipo de evento, por persona y por rango de fechas', async () => {
+    const porTipo = await koto.get('/api/auditoria/recientes?tipo=DISENO_APROBADO&limite=50');
+    expect(porTipo.body.length).toBeGreaterThan(0);
+    expect(porTipo.body.every((e) => e.tipo === 'DISENO_APROBADO')).toBe(true);
+
+    const porPersona = await koto.get(`/api/auditoria/recientes?idUsuario=${ctx.usuarios.marcela.idUsuario}&limite=50`);
+    expect(porPersona.body.length).toBeGreaterThan(0);
+    expect(porPersona.body.every((e) => e.usuario.id === ctx.usuarios.marcela.idUsuario)).toBe(true);
+
+    // Jorge solo crea solicitudes: nunca aprueba ni rechaza diseños.
+    const sinCoincidencias = await koto.get(`/api/auditoria/recientes?tipo=DISENO_APROBADO&idUsuario=${ctx.usuarios.jorge.idUsuario}`);
+    expect(sinCoincidencias.body).toEqual([]);
+
+    const hoy = fechaEnDias(0);
+    const porFecha = await koto.get(`/api/auditoria/recientes?fechaDesde=${hoy}&fechaHasta=${hoy}&limite=50`);
+    expect(porFecha.body.length).toBeGreaterThan(0);
+
+    const fueraDeRango = await koto.get(`/api/auditoria/recientes?fechaDesde=${fechaEnDias(-30)}&fechaHasta=${fechaEnDias(-29)}`);
+    expect(fueraDeRango.body).toEqual([]);
+
+    const rangoInvertido = await koto.get(`/api/auditoria/recientes?fechaDesde=${fechaEnDias(1)}&fechaHasta=${fechaEnDias(-1)}`);
+    expect(rangoInvertido.status).toBe(400);
+
+    expect((await koto.get('/api/auditoria/recientes?tipo=NO-EXISTE')).status).toBe(400);
+  });
 });
 
 describe('Pruebas de integración - perfiles y consistencia', () => {

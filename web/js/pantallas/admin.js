@@ -1,6 +1,6 @@
 import { api, ApiError } from '../api.js';
 import { el, vaciar, aviso, abrirDialogoConfirmacion, etiquetaCampo, describirErrorApi, conEspera, menuAcciones } from '../ui.js';
-import { estadoVacio, estadoCarga, estadoError, formatoFechaHora, filaEvento, barraFiltros } from '../componentes.js';
+import { estadoVacio, estadoCarga, estadoError, formatoFechaHora, filaEvento, barraFiltros, TEXTO_EVENTO } from '../componentes.js';
 import { ROL_TEXTO, AREAS_POR_ROL } from '../permisos.js';
 
 const TODAS_LAS_AREAS = [...new Set(Object.values(AREAS_POR_ROL).flat())].sort();
@@ -335,6 +335,24 @@ export function renderBitacora(main, sesion, irA) {
   const listaTrabajos = el('datalist', { id: 'trabajos-bitacora' });
   const botonQuitarFiltro = el('button', { type: 'button', class: 'boton boton-secundario' }, 'Ver los últimos eventos de todos');
   botonQuitarFiltro.hidden = true;
+
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): además del filtro por trabajo
+  // (de arriba), acotar los últimos eventos de todos los trabajos por tipo de evento, por quién lo
+  // hizo y por rango de fechas. Solo tienen efecto en esa vista (no en la de un trabajo puntual, que
+  // ya trae su propio historial completo), así que se ocultan mientras haya un trabajo filtrado.
+  const filtroTipo = el('select', { id: 'filtro-tipo-bitacora' }, el('option', { value: '' }, 'Todos los tipos'),
+    ...Object.entries(TEXTO_EVENTO).map(([valor, texto]) => el('option', { value: valor }, texto)));
+  const filtroPersona = el('select', { id: 'filtro-persona-bitacora' }, el('option', { value: '' }, 'Cualquier persona'));
+  const campoFechaDesde = el('input', { id: 'fecha-desde-bitacora', type: 'date' });
+  const campoFechaHasta = el('input', { id: 'fecha-hasta-bitacora', type: 'date' });
+  const filaFiltrosExtra = barraFiltros(
+    el('div', { class: 'campo' }, el('label', { for: 'filtro-tipo-bitacora' }, 'Tipo de evento'), filtroTipo),
+    el('div', { class: 'campo' }, el('label', { for: 'filtro-persona-bitacora' }, 'Persona'), filtroPersona),
+    el('div', { class: 'campo' }, etiquetaCampo('Desde', { for: 'fecha-desde-bitacora', opcional: true }), campoFechaDesde),
+    el('div', { class: 'campo' }, etiquetaCampo('Hasta', { for: 'fecha-hasta-bitacora', opcional: true }), campoFechaHasta),
+  );
+  const errorFechas = el('p', { class: 'campo-error', role: 'alert' });
+  errorFechas.hidden = true;
   const resultado = el('div');
 
   main.appendChild(el('section', { class: 'contenedor' },
@@ -345,8 +363,25 @@ export function renderBitacora(main, sesion, irA) {
       campoBusqueda, listaTrabajos,
     ),
     botonQuitarFiltro,
+    filaFiltrosExtra,
+    errorFechas,
     resultado,
   ));
+
+  poblarPersonas();
+  filtroTipo.addEventListener('change', cargarRecientes);
+  filtroPersona.addEventListener('change', cargarRecientes);
+  campoFechaDesde.addEventListener('change', cargarRecientes);
+  campoFechaHasta.addEventListener('change', cargarRecientes);
+
+  async function poblarPersonas() {
+    try {
+      const usuarios = await api.get('/usuarios');
+      for (const u of usuarios.slice().sort((a, b) => a.nombre.localeCompare(b.nombre))) {
+        filtroPersona.appendChild(el('option', { value: String(u.id_usuario) }, u.nombre));
+      }
+    } catch { /* el filtro por persona es una ayuda opcional; si falla, el resto de la bitácora sigue funcionando */ }
+  }
 
   const buscarTrabajos = conEspera(async (texto) => {
     if (!texto.trim()) { vaciar(listaTrabajos); return; }
@@ -367,21 +402,35 @@ export function renderBitacora(main, sesion, irA) {
   botonQuitarFiltro.addEventListener('click', () => {
     campoBusqueda.value = '';
     botonQuitarFiltro.hidden = true;
+    filaFiltrosExtra.hidden = false;
     cargarRecientes();
   });
 
   async function cargarRecientes() {
     vaciar(resultado);
     vaciar(contenedorAviso);
+    errorFechas.hidden = true;
     resultado.appendChild(estadoCarga());
     try {
-      const eventos = await api.get('/auditoria/recientes');
+      const parametros = new URLSearchParams();
+      if (filtroTipo.value) parametros.set('tipo', filtroTipo.value);
+      if (filtroPersona.value) parametros.set('idUsuario', filtroPersona.value);
+      if (campoFechaDesde.value) parametros.set('fechaDesde', campoFechaDesde.value);
+      if (campoFechaHasta.value) parametros.set('fechaHasta', campoFechaHasta.value);
+      const eventos = await api.get(`/auditoria/recientes${parametros.toString() ? `?${parametros}` : ''}`);
       vaciar(resultado);
-      if (!eventos.length) { resultado.appendChild(estadoVacio('Todavía no hay eventos registrados.')); return; }
+      if (!eventos.length) {
+        resultado.appendChild(estadoVacio(parametros.toString() ? 'No hay eventos que coincidan con lo buscado.' : 'Todavía no hay eventos registrados.'));
+        return;
+      }
       resultado.appendChild(el('p', { class: 'campo-ayuda' }, 'Últimos eventos de todos los trabajos. Escribe arriba para filtrar por uno en particular.'));
       resultado.appendChild(el('ol', { class: 'lista-bitacora' }, ...eventos.map((e) => filaEvento(e, { mostrarCodigo: true }))));
-    } catch {
+    } catch (err) {
       vaciar(resultado);
+      if (err instanceof ApiError && err.status === 400) {
+        errorFechas.textContent = 'La fecha "hasta" debe ser igual o posterior a la fecha "desde".';
+        errorFechas.hidden = false;
+      }
       resultado.appendChild(estadoError('No pudimos cargar la bitácora. Revisa tu conexión e inténtalo otra vez.', cargarRecientes));
     }
   }
@@ -390,6 +439,7 @@ export function renderBitacora(main, sesion, irA) {
     vaciar(resultado);
     vaciar(contenedorAviso);
     botonQuitarFiltro.hidden = false;
+    filaFiltrosExtra.hidden = true;
     resultado.appendChild(estadoCarga());
     try {
       const eventos = await api.get(`/auditoria/trabajos/${codigo}`);

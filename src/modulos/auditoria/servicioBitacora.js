@@ -68,9 +68,20 @@ function crearServicioBitacora(mongoDb, pg) {
 
   // Últimos eventos de cualquier trabajo, para que "Bitácora" muestre algo por defecto en vez de
   // obligar a elegir un trabajo primero (punto 1 de la revisión del equipo, 18-11-2026).
-  async function consultarRecientes(limite = 30) {
+  // "tipo"/"idUsuario"/"fechaDesde"/"fechaHasta" (Fase A de la revisión de UX, Prompt 4,
+  // 05-12-2026): Administración lo pidió para acotar esta vista además del filtro por trabajo que
+  // ya existía (consultarPorTrabajo).
+  async function consultarRecientes({ tipo, idUsuario, fechaDesde, fechaHasta, limite = 30 } = {}) {
+    const filtro = { 'entidad.tipo': 'trabajo' };
+    if (tipo) filtro.tipo = tipo;
+    if (idUsuario) filtro['usuario.id'] = idUsuario;
+    if (fechaDesde || fechaHasta) {
+      filtro.fecha = {};
+      if (fechaDesde) filtro.fecha.$gte = new Date(`${fechaDesde}T00:00:00.000Z`);
+      if (fechaHasta) filtro.fecha.$lte = new Date(`${fechaHasta}T23:59:59.999Z`);
+    }
     const eventos = await coleccion
-      .find({ 'entidad.tipo': 'trabajo' }, { projection: { _id: 0, ip: 0 } })
+      .find(filtro, { projection: { _id: 0, ip: 0 } })
       .sort({ fecha: -1 })
       .limit(limite)
       .toArray();
