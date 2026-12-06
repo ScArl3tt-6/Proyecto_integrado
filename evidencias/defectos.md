@@ -1852,3 +1852,21 @@ completa para el informe (sección de validación de resultados).
   cuenta, enlace de primer acceso, enlace de restablecimiento, desactivación): 31/31 comprobaciones
   en OK (`evidencias/aws_2026-12-05_paso1_paso2/`).
 - **Estado:** Corregido y verificado contra la base real de AWS.
+
+## DEF-61 — El Panel general nunca devolvía ni mostraba la descripción del trabajo
+
+- **Encontrado el 05-12-2026**, durante la Fase A de la revisión de UX por perfil (Prompt 4), al
+  escribir CP-104 (prueba de la nueva búsqueda por código/descripción en `GET /api/panel`): la
+  prueba fallaba con "Expected: true, Received: false" al comprobar que las descripciones de los
+  trabajos devueltos contuvieran el texto buscado.
+- **Causa confirmada:** el `SELECT` de `resumen()` en `src/modulos/panel/servicioPanel.js` nunca
+  incluía `t.descripcion` — ni antes de esta sesión ni después de agregar la búsqueda. El filtro
+  `WHERE ... t.descripcion ILIKE $n` sí funcionaba (actúa sobre la tabla completa, no sobre lo
+  seleccionado), pero la columna no llegaba en absoluto en la respuesta, y la pantalla del Panel
+  general (`web/js/pantallas/panel.js`) tampoco la mostraba en su tabla. Nadie lo había notado antes
+  porque ninguna prueba ni ninguna revisión manual anterior comprobó ese campo específico en el
+  panel.
+- **Corrección:** se agrega `t.descripcion` al `SELECT`, y una columna "Descripción" a la tabla del
+  Panel general, para que se vea por qué coincidió una búsqueda.
+- **Estado:** Corregido y verificado (CP-104, `tests/integracion/flujoTrabajo.test.js`, en verde;
+  `npm run pruebas` completo también en verde).
