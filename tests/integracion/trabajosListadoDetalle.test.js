@@ -98,6 +98,30 @@ describe('Listado y detalle de trabajos con alcance por rol', () => {
     expect(sinCoincidencias.body).toEqual([]);
   });
 
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): "Mis solicitudes" pidió acotar
+  // listas largas por rango de fecha de entrega comprometida, además del buscador y el filtro por
+  // estado que ya existían (CP-76).
+  test('CP-103 "fechaDesde"/"fechaHasta" acotan el listado por fecha de entrega comprometida', async () => {
+    const diaJorge = fechaEnDias(5);
+    const diaPaula = fechaEnDias(6);
+
+    const soloJorge = await koto.get(`/api/trabajos?fechaDesde=${diaJorge}&fechaHasta=${diaJorge}&limite=50`);
+    expect(soloJorge.body.map((t) => t.codigo)).toContain(codigoJorge);
+    expect(soloJorge.body.map((t) => t.codigo)).not.toContain(codigoPaula);
+
+    const ambos = await koto.get(`/api/trabajos?fechaDesde=${diaJorge}&fechaHasta=${diaPaula}&limite=50`);
+    expect(ambos.body.map((t) => t.codigo)).toEqual(expect.arrayContaining([codigoJorge, codigoPaula]));
+
+    const ninguno = await koto.get(`/api/trabajos?fechaDesde=${fechaEnDias(1)}&fechaHasta=${fechaEnDias(2)}`);
+    expect(ninguno.body).toEqual([]);
+
+    const rangoInvertido = await koto.get(`/api/trabajos?fechaDesde=${diaPaula}&fechaHasta=${diaJorge}`);
+    expect(rangoInvertido.status).toBe(400);
+
+    const fechaMalFormada = await koto.get('/api/trabajos?fechaDesde=no-es-una-fecha');
+    expect(fechaMalFormada.status).toBe(400);
+  });
+
   // Punto 2 de la revisión del equipo (19-11-2026): historial humano dentro del detalle, con el
   // mismo alcance por rol que ya decide el detalle, y acotado para Operario (su área, sin eventos
   // de diseño), que no tiene ruta al detalle general (CP-37).

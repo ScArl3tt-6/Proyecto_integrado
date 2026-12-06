@@ -1,12 +1,19 @@
 import { api, ApiError } from '../api.js';
-import { el, vaciar, aviso, etiquetaCampo, describirErrorApi } from '../ui.js';
+import { el, vaciar, aviso, etiquetaCampo, describirErrorApi, conEspera } from '../ui.js';
 import { tarjetaTrabajo, estadoVacio, estadoCarga, estadoError, paginador, TEXTO_ESTADO, selectorOrden, barraFiltros } from '../componentes.js';
 
 const CAMPOS_NUEVA_SOLICITUD = { idTipo: 'Tipo de trabajo', descripcion: 'Descripción', cantidad: 'Cantidad', fechaCompromiso: 'Fecha comprometida' };
 
 export function renderMisSolicitudes(main, sesion, irA) {
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): buscador por código/descripción
+  // y rango de fecha de entrega comprometida, además del filtro por estado y el orden que ya existían.
+  const campoBusqueda = el('input', { id: 'busqueda-mis-solicitudes', type: 'search', placeholder: 'Ej.: KT-2026-0005 o "poleras"' });
   const filtroEstado = el('select', { id: 'filtro-estado' }, el('option', { value: '' }, 'Todos los estados'),
     ...Object.entries(TEXTO_ESTADO).map(([valor, texto]) => el('option', { value: valor }, texto)));
+  const campoFechaDesde = el('input', { id: 'fecha-desde-mis-solicitudes', type: 'date' });
+  const campoFechaHasta = el('input', { id: 'fecha-hasta-mis-solicitudes', type: 'date' });
+  const errorFechas = el('p', { class: 'campo-error', role: 'alert' });
+  errorFechas.hidden = true;
   let orden = 'entrega_proxima';
   const ordenNodo = selectorOrden({ id: 'orden-mis-solicitudes', valor: orden, alCambiar: (v) => { orden = v; pagina = 1; cargar(); } });
 
@@ -16,9 +23,13 @@ export function renderMisSolicitudes(main, sesion, irA) {
       el('a', { class: 'boton boton-primario', href: '#/nueva-solicitud' }, 'Nueva solicitud'),
     ),
     barraFiltros(
+      el('div', { class: 'campo' }, etiquetaCampo('Buscar por código o descripción', { for: 'busqueda-mis-solicitudes', opcional: true }), campoBusqueda),
       el('div', { class: 'campo' }, el('label', { for: 'filtro-estado' }, 'Filtrar por estado'), filtroEstado),
+      el('div', { class: 'campo' }, etiquetaCampo('Entrega desde', { for: 'fecha-desde-mis-solicitudes', opcional: true }), campoFechaDesde),
+      el('div', { class: 'campo' }, etiquetaCampo('Entrega hasta', { for: 'fecha-hasta-mis-solicitudes', opcional: true }), campoFechaHasta),
       ordenNodo.campo,
     ),
+    errorFechas,
     ordenNodo.ayuda,
   );
   const listaNodo = el('div', { class: 'lista-trabajos' });
@@ -28,21 +39,28 @@ export function renderMisSolicitudes(main, sesion, irA) {
   main.appendChild(contenedor);
 
   let pagina = 1;
+  campoBusqueda.addEventListener('input', conEspera(() => { pagina = 1; cargar(); }));
   filtroEstado.addEventListener('change', () => { pagina = 1; cargar(); });
+  campoFechaDesde.addEventListener('change', () => { pagina = 1; cargar(); });
+  campoFechaHasta.addEventListener('change', () => { pagina = 1; cargar(); });
   cargar();
 
   async function cargar() {
     vaciar(listaNodo);
     vaciar(piePagina);
+    errorFechas.hidden = true;
     listaNodo.appendChild(estadoCarga());
     try {
+      const busqueda = campoBusqueda.value.trim() ? `&busqueda=${encodeURIComponent(campoBusqueda.value.trim())}` : '';
       const filtro = filtroEstado.value ? `&estado=${filtroEstado.value}` : '';
+      const fechaDesde = campoFechaDesde.value ? `&fechaDesde=${campoFechaDesde.value}` : '';
+      const fechaHasta = campoFechaHasta.value ? `&fechaHasta=${campoFechaHasta.value}` : '';
       // Punto 9 de la revisión del equipo (19-11-2026): "Mis solicitudes" ya no se ve plana, pide
       // la línea de tiempo de etapas junto con el resto del listado.
-      const trabajos = await api.get(`/trabajos?pagina=${pagina}&limite=20&conEtapas=true&orden=${orden}${filtro}`);
+      const trabajos = await api.get(`/trabajos?pagina=${pagina}&limite=20&conEtapas=true&orden=${orden}${busqueda}${filtro}${fechaDesde}${fechaHasta}`);
       vaciar(listaNodo);
       if (!trabajos.length) {
-        listaNodo.appendChild(estadoVacio(pagina === 1 ? 'Todavía no registras solicitudes.' : 'No hay más solicitudes.'));
+        listaNodo.appendChild(estadoVacio(pagina === 1 ? 'Todavía no registras solicitudes que coincidan con lo buscado.' : 'No hay más solicitudes.'));
       } else {
         for (const trabajo of trabajos) {
           const verDetalle = el('a', { class: 'boton boton-secundario', href: `#/trabajos/${trabajo.codigo}` }, 'Ver detalle');
@@ -50,8 +68,12 @@ export function renderMisSolicitudes(main, sesion, irA) {
         }
       }
       piePagina.appendChild(paginador({ pagina, llena: trabajos.length === 20, alCambiar: (p) => { pagina = p; cargar(); } }));
-    } catch {
+    } catch (err) {
       vaciar(listaNodo);
+      if (err instanceof ApiError && err.status === 400) {
+        errorFechas.textContent = 'La fecha "hasta" debe ser igual o posterior a la fecha "desde".';
+        errorFechas.hidden = false;
+      }
       listaNodo.appendChild(estadoError('No pudimos cargar tus solicitudes. Revisa tu conexión e inténtalo otra vez.', cargar));
     }
   }

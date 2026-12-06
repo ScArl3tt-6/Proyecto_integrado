@@ -26,13 +26,17 @@ const esquemaListado = z.strictObject({
   estado: estados.optional(),
   area: areas.optional(),
   busqueda: z.string().trim().min(1).max(60).optional(),
+  // Rango de fecha comprometida (Fase A de la revisión de UX, Prompt 4, 05-12-2026): "Mis
+  // solicitudes" lo pidió para acotar listas largas a un período de entrega.
+  fechaDesde: z.iso.date().optional(),
+  fechaHasta: z.iso.date().optional(),
   orden: ordenes.default('entrega_proxima'),
   pagina: z.coerce.number().int().min(1).max(500).default(1),
   limite: z.coerce.number().int().min(1).max(50).default(20),
   // Línea de tiempo de etapas por trabajo (punto 9 de la revisión del equipo, 19-11-2026): opcional
   // porque solo "Mis solicitudes" la necesita; para el resto es peso de más en la respuesta.
   conEtapas: z.coerce.boolean().optional(),
-});
+}).refine((d) => !d.fechaDesde || !d.fechaHasta || d.fechaDesde <= d.fechaHasta, { path: ['fechaHasta'], message: 'La fecha final debe ser igual o posterior a la inicial' });
 const esquemaMotivo = z.strictObject({ motivo: z.string().trim().min(5).max(300).regex(SIN_ETIQUETAS, MENSAJE_SIN_ETIQUETAS) });
 const esquemaMaterial = z.strictObject({
   idMaterial: z.number().int().positive(),

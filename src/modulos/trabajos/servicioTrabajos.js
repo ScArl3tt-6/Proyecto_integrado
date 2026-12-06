@@ -168,7 +168,7 @@ function crearServicioTrabajos({ pg, bitacora }) {
   // RF-06 / sección 4.2: listado paginado con alcance según el rol (el permiso ya filtró el acceso a la ruta)
   // "busqueda" (por código o descripción) sirve, entre otras cosas, para elegir un trabajo de una
   // lista en vez de escribir el código a mano (punto 1 de la revisión del equipo, 18-11-2026).
-  async function listar(usuario, { estado, area, busqueda, orden = 'entrega_proxima', pagina = 1, limite = 20, conEtapas = false } = {}) {
+  async function listar(usuario, { estado, area, busqueda, fechaDesde, fechaHasta, orden = 'entrega_proxima', pagina = 1, limite = 20, conEtapas = false } = {}) {
     const valores = [estado || null, area || null];
     let alcance = '';
     if (usuario.rol === 'VENDEDOR') {
@@ -185,6 +185,17 @@ function crearServicioTrabajos({ pg, bitacora }) {
     if (busqueda) {
       valores.push(`%${busqueda}%`);
       alcance += ` AND (t.codigo ILIKE $${valores.length} OR t.descripcion ILIKE $${valores.length})`;
+    }
+    // Rango de fecha de entrega comprometida (Fase A de la revisión de UX, Prompt 4, 05-12-2026):
+    // "Mis solicitudes" lo pidió para acotar listas largas a un período, además del buscador y el
+    // filtro por estado que ya existían.
+    if (fechaDesde) {
+      valores.push(fechaDesde);
+      alcance += ` AND t.fecha_compromiso >= $${valores.length}`;
+    }
+    if (fechaHasta) {
+      valores.push(fechaHasta);
+      alcance += ` AND t.fecha_compromiso <= $${valores.length}`;
     }
     valores.push(limite, (pagina - 1) * limite);
     const idxLimite = valores.length - 1;
