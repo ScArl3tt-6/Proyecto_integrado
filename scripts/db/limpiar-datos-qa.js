@@ -2,7 +2,8 @@
 // Limpieza de los datos de prueba del Paso 4 ("PROMPT 3"): borra, con el rol propietario de
 // PostgreSQL y el usuario administrador de MongoDB (nunca a través de la aplicación, que no puede
 // borrar y cuya Bitácora es de solo inserción), todo lo marcado como QA:
-//   - PostgreSQL: trabajos cuya descripción empieza con "[QA] " (y lo que depende de ellos:
+//   - PostgreSQL: trabajos cuya descripción empieza con "[QA] " o con "Verificacion E2E AWS"
+//     (convención anterior a "[QA] ", Paso 6 del 04/05-12-2026) (y lo que depende de ellos:
 //     aprobacion_diseno, diseno, etapa_trabajo; trabajo_material se borra solo, por CASCADE), y
 //     usuarios desechables (correo con el prefijo "qa-" sobre "@kotoduo.test"; sesion y
 //     restablecimiento_contrasena se borran solos, por CASCADE).
@@ -19,6 +20,10 @@ const { cargarEnv } = require('../cargarEnv');
 cargarEnv();
 
 const PATRON_TRABAJO = '[QA] %';
+// Trabajos sueltos de una verificación anterior a la convención "[QA] " (Paso 6, 04/05-12-2026):
+// nunca se limpiaron porque este patrón no existía todavía. Se agregan aquí para que no haya que
+// repetir una limpieza manual cada vez que aparezcan en una captura o en una revisión funcional.
+const PATRON_TRABAJO_LEGADO = 'Verificacion E2E AWS%';
 const PATRON_CORREO = 'qa-%@kotoduo.test';
 const RUTA_CREDENCIALES_ADMIN = path.join(__dirname, '..', '..', '.mongo-admin-credenciales.txt');
 
@@ -43,7 +48,7 @@ function obtenerUriMongoAdmin() {
 }
 
 async function buscarQaPostgres(pg) {
-  const { rows: trabajos } = await pg.query('SELECT id_trabajo, codigo FROM trabajo WHERE descripcion LIKE $1', [PATRON_TRABAJO]);
+  const { rows: trabajos } = await pg.query('SELECT id_trabajo, codigo FROM trabajo WHERE descripcion LIKE $1 OR descripcion LIKE $2', [PATRON_TRABAJO, PATRON_TRABAJO_LEGADO]);
   const { rows: usuarios } = await pg.query('SELECT id_usuario, correo FROM usuario WHERE correo LIKE $1', [PATRON_CORREO]);
   return { idsTrabajo: trabajos.map((t) => t.id_trabajo), codigos: trabajos.map((t) => t.codigo), idsUsuario: usuarios.map((u) => u.id_usuario), correos: usuarios.map((u) => u.correo) };
 }
