@@ -1,0 +1,44 @@
+[
+  {
+    "pantalla": "Ingreso",
+    "nombre": "Hay foco visible en cada parada al tabular (10 tabs)",
+    "ok": true,
+    "detalle": "input:contrasena → button:Mostrar → button:Ingresar → button:Administración → button:Producción → button:Diseño → button:Vendedor → button:Operario → button:Operario Sublimación"
+  },
+  {
+    "pantalla": "Panel general",
+    "nombre": "Hay foco visible en cada parada al tabular (6 tabs)",
+    "ok": true,
+    "detalle": "select:Todas las áreas → select:Entrega más próximaMás recientesMás anti → a:Mi cuenta → button:Salir → a:Panel general"
+  },
+  {
+    "pantalla": "Aprobaciones (pestañas)",
+    "nombre": "Hay foco visible en cada parada al tabular (3 tabs)",
+    "ok": true,
+    "detalle": "button:Decididas → input:Ej.: KT-2026-0005 o \"poleras\" → select:Entrega más próximaMás recientesMás anti"
+  },
+  {
+    "pantalla": "Aprobaciones (pestañas)",
+    "nombre": "La pestaña \"Decididas\" se activa con el teclado (Enter)",
+    "ok": true,
+    "detalle": ""
+  },
+  {
+    "pantalla": "Aprobaciones (Decididas)",
+    "nombre": "Hay foco visible en cada parada al tabular (6 tabs)",
+    "ok": true,
+    "detalle": "button:Pendientes → button:Decididas → input:Ej.: KT-2026-0005 o \"poleras\" → select:TodasAprobadasRechazadas → select:Decididas más recientementeDecididas hac"
+  },
+  {
+    "pantalla": "Usuarios",
+    "nombre": "Hay foco visible en cada parada al tabular (5 tabs)",
+    "ok": true,
+    "detalle": "select:Todos los rolesAdministradorProducciónDi → select:Todas las áreasAdministraciónBordadoDise → select:Todos los estadosActivasInactivas → a:Mi cuenta"
+  },
+  {
+    "pantalla": "Bitácora",
+    "nombre": "Hay foco visible en cada parada al tabular (7 tabs)",
+    "ok": false,
+    "detalle": "button:Ver los últimos eventos de todos → select:Todos los tiposSolicitud creadaDiseño to → select:Cualquier persona → input:fecha-desde-bitacora → input:fecha-desde-bitacora → input:fecha-desde-bitacora → input:fecha-desde-bitacora"
+  }
+]
