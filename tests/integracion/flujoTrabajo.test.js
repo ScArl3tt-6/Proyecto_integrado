@@ -142,10 +142,11 @@ describe('Pruebas de integración - flujo completo de un trabajo de bordado', ()
   test('CP-77 "/auditoria/recientes" muestra los últimos eventos de cualquier trabajo, no solo de uno', async () => {
     const res = await koto.get('/api/auditoria/recientes?limite=5');
     expect(res.status).toBe(200);
-    expect(res.body.length).toBeGreaterThan(0);
-    expect(res.body.length).toBeLessThanOrEqual(5);
+    expect(res.body.items.length).toBeGreaterThan(0);
+    expect(res.body.items.length).toBeLessThanOrEqual(5);
+    expect(res.body.total).toBeGreaterThanOrEqual(res.body.items.length);
     // Más reciente primero
-    const fechas = res.body.map((e) => new Date(e.fecha).getTime());
+    const fechas = res.body.items.map((e) => new Date(e.fecha).getTime());
     expect(fechas).toEqual([...fechas].sort((a, b) => b - a));
     expect((await jorge.get('/api/auditoria/recientes')).status).toBe(403); // AUDITORIA_VER es solo de Administración
   });
@@ -163,36 +164,45 @@ describe('Pruebas de integración - flujo completo de un trabajo de bordado', ()
       fecha: new Date(),
     });
     const recientes = await koto.get('/api/auditoria/recientes?limite=1');
-    expect(recientes.body[0].usuario).toMatchObject({ id: 999999, rol: 'VENDEDOR', nombre: null });
+    expect(recientes.body.items[0].usuario).toMatchObject({ id: 999999, rol: 'VENDEDOR', nombre: null });
   });
 
   // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): Administración pidió acotar
   // "/auditoria/recientes" por tipo de evento, por quién lo hizo y por rango de fechas, además del
   // filtro por trabajo que ya existía (consultarPorTrabajo).
-  test('CP-106 "/auditoria/recientes" admite filtro por tipo de evento, por persona y por rango de fechas', async () => {
+  test('CP-106 "/auditoria/recientes" admite filtro por tipo de evento, por persona, por rango de fechas y paginación', async () => {
     const porTipo = await koto.get('/api/auditoria/recientes?tipo=DISENO_APROBADO&limite=50');
-    expect(porTipo.body.length).toBeGreaterThan(0);
-    expect(porTipo.body.every((e) => e.tipo === 'DISENO_APROBADO')).toBe(true);
+    expect(porTipo.body.items.length).toBeGreaterThan(0);
+    expect(porTipo.body.items.every((e) => e.tipo === 'DISENO_APROBADO')).toBe(true);
 
     const porPersona = await koto.get(`/api/auditoria/recientes?idUsuario=${ctx.usuarios.marcela.idUsuario}&limite=50`);
-    expect(porPersona.body.length).toBeGreaterThan(0);
-    expect(porPersona.body.every((e) => e.usuario.id === ctx.usuarios.marcela.idUsuario)).toBe(true);
+    expect(porPersona.body.items.length).toBeGreaterThan(0);
+    expect(porPersona.body.items.every((e) => e.usuario.id === ctx.usuarios.marcela.idUsuario)).toBe(true);
 
     // Jorge solo crea solicitudes: nunca aprueba ni rechaza diseños.
     const sinCoincidencias = await koto.get(`/api/auditoria/recientes?tipo=DISENO_APROBADO&idUsuario=${ctx.usuarios.jorge.idUsuario}`);
-    expect(sinCoincidencias.body).toEqual([]);
+    expect(sinCoincidencias.body).toEqual({ total: 0, items: [] });
 
     const hoy = fechaEnDias(0);
     const porFecha = await koto.get(`/api/auditoria/recientes?fechaDesde=${hoy}&fechaHasta=${hoy}&limite=50`);
-    expect(porFecha.body.length).toBeGreaterThan(0);
+    expect(porFecha.body.items.length).toBeGreaterThan(0);
 
     const fueraDeRango = await koto.get(`/api/auditoria/recientes?fechaDesde=${fechaEnDias(-30)}&fechaHasta=${fechaEnDias(-29)}`);
-    expect(fueraDeRango.body).toEqual([]);
+    expect(fueraDeRango.body).toEqual({ total: 0, items: [] });
 
     const rangoInvertido = await koto.get(`/api/auditoria/recientes?fechaDesde=${fechaEnDias(1)}&fechaHasta=${fechaEnDias(-1)}`);
     expect(rangoInvertido.status).toBe(400);
 
     expect((await koto.get('/api/auditoria/recientes?tipo=NO-EXISTE')).status).toBe(400);
+
+    // Paginación: la página 1 con límite 1 trae un solo evento (el más reciente); la página 2 trae
+    // el siguiente, distinto del primero, sin perder ninguno (mismo total en ambas respuestas).
+    const pagina1 = await koto.get('/api/auditoria/recientes?limite=1&pagina=1');
+    const pagina2 = await koto.get('/api/auditoria/recientes?limite=1&pagina=2');
+    expect(pagina1.body.items).toHaveLength(1);
+    expect(pagina2.body.items).toHaveLength(1);
+    expect(pagina1.body.total).toBe(pagina2.body.total);
+    expect(pagina1.body.items[0]).not.toEqual(pagina2.body.items[0]);
   });
 });
 

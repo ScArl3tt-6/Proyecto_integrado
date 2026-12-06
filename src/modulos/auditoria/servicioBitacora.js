@@ -68,10 +68,11 @@ function crearServicioBitacora(mongoDb, pg) {
 
   // Últimos eventos de cualquier trabajo, para que "Bitácora" muestre algo por defecto en vez de
   // obligar a elegir un trabajo primero (punto 1 de la revisión del equipo, 18-11-2026).
-  // "tipo"/"idUsuario"/"fechaDesde"/"fechaHasta" (Fase A de la revisión de UX, Prompt 4,
+  // "tipo"/"idUsuario"/"fechaDesde"/"fechaHasta"/"pagina" (Fase A de la revisión de UX, Prompt 4,
   // 05-12-2026): Administración lo pidió para acotar esta vista además del filtro por trabajo que
-  // ya existía (consultarPorTrabajo).
-  async function consultarRecientes({ tipo, idUsuario, fechaDesde, fechaHasta, limite = 30 } = {}) {
+  // ya existía (consultarPorTrabajo), y para poder seguir viendo eventos más antiguos que el tope
+  // de "limite" en vez de perderlos.
+  async function consultarRecientes({ tipo, idUsuario, fechaDesde, fechaHasta, pagina = 1, limite = 30 } = {}) {
     const filtro = { 'entidad.tipo': 'trabajo' };
     if (tipo) filtro.tipo = tipo;
     if (idUsuario) filtro['usuario.id'] = idUsuario;
@@ -80,12 +81,16 @@ function crearServicioBitacora(mongoDb, pg) {
       if (fechaDesde) filtro.fecha.$gte = new Date(`${fechaDesde}T00:00:00.000Z`);
       if (fechaHasta) filtro.fecha.$lte = new Date(`${fechaHasta}T23:59:59.999Z`);
     }
-    const eventos = await coleccion
-      .find(filtro, { projection: { _id: 0, ip: 0 } })
-      .sort({ fecha: -1 })
-      .limit(limite)
-      .toArray();
-    return enriquecer(eventos);
+    const [total, eventos] = await Promise.all([
+      coleccion.countDocuments(filtro),
+      coleccion
+        .find(filtro, { projection: { _id: 0, ip: 0 } })
+        .sort({ fecha: -1 })
+        .skip((pagina - 1) * limite)
+        .limit(limite)
+        .toArray(),
+    ]);
+    return { total, items: await enriquecer(eventos) };
   }
 
   // Último acceso exitoso por usuario, para la lista de cuentas de Administración (no existe esa columna en PostgreSQL)

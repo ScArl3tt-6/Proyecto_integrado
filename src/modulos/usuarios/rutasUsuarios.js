@@ -73,6 +73,7 @@ const tiposEventoTrabajo = z.enum([
   'MATERIAL_REGISTRADO',
 ]);
 const esquemaRecientes = z.strictObject({
+  pagina: z.coerce.number().int().min(1).max(500).default(1),
   limite: z.coerce.number().int().min(1).max(100).default(30),
   tipo: tiposEventoTrabajo.optional(),
   idUsuario: z.coerce.number().int().positive().optional(),

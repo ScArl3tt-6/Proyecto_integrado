@@ -1,6 +1,6 @@
 import { api, ApiError } from '../api.js';
 import { el, vaciar, aviso, abrirDialogoConfirmacion, etiquetaCampo, describirErrorApi, conEspera, menuAcciones } from '../ui.js';
-import { estadoVacio, estadoCarga, estadoError, formatoFechaHora, filaEvento, barraFiltros, TEXTO_EVENTO } from '../componentes.js';
+import { estadoVacio, estadoCarga, estadoError, formatoFechaHora, filaEvento, barraFiltros, paginador, TEXTO_EVENTO } from '../componentes.js';
 import { ROL_TEXTO, AREAS_POR_ROL } from '../permisos.js';
 
 const TODAS_LAS_AREAS = [...new Set(Object.values(AREAS_POR_ROL).flat())].sort();
@@ -328,6 +328,7 @@ function abrirDialogoEnlace(titulo, nombrePersona, promesaDatos) {
 // nombre, no solo rol), detalle útil, elegir el trabajo de una lista con búsqueda (en vez de
 // escribir el código), y los últimos eventos visibles por defecto sin tener que buscar primero.
 export function renderBitacora(main, sesion, irA) {
+  const LIMITE = 30;
   const contenedorAviso = el('div');
   const campoBusqueda = el('input', {
     id: 'busqueda-bitacora', type: 'text', list: 'trabajos-bitacora', placeholder: 'Ej.: KT-2026-0005 o "poleras"', autocomplete: 'off',
@@ -354,6 +355,7 @@ export function renderBitacora(main, sesion, irA) {
   const errorFechas = el('p', { class: 'campo-error', role: 'alert' });
   errorFechas.hidden = true;
   const resultado = el('div');
+  const piePagina = el('div');
 
   main.appendChild(el('section', { class: 'contenedor' },
     el('h1', {}, 'Bitácora'),
@@ -366,13 +368,15 @@ export function renderBitacora(main, sesion, irA) {
     filaFiltrosExtra,
     errorFechas,
     resultado,
+    piePagina,
   ));
 
+  let pagina = 1;
   poblarPersonas();
-  filtroTipo.addEventListener('change', cargarRecientes);
-  filtroPersona.addEventListener('change', cargarRecientes);
-  campoFechaDesde.addEventListener('change', cargarRecientes);
-  campoFechaHasta.addEventListener('change', cargarRecientes);
+  filtroTipo.addEventListener('change', () => { pagina = 1; cargarRecientes(); });
+  filtroPersona.addEventListener('change', () => { pagina = 1; cargarRecientes(); });
+  campoFechaDesde.addEventListener('change', () => { pagina = 1; cargarRecientes(); });
+  campoFechaHasta.addEventListener('change', () => { pagina = 1; cargarRecientes(); });
 
   async function poblarPersonas() {
     try {
@@ -403,28 +407,32 @@ export function renderBitacora(main, sesion, irA) {
     campoBusqueda.value = '';
     botonQuitarFiltro.hidden = true;
     filaFiltrosExtra.hidden = false;
+    pagina = 1;
     cargarRecientes();
   });
 
   async function cargarRecientes() {
     vaciar(resultado);
     vaciar(contenedorAviso);
+    vaciar(piePagina);
     errorFechas.hidden = true;
     resultado.appendChild(estadoCarga());
     try {
-      const parametros = new URLSearchParams();
+      const parametros = new URLSearchParams({ pagina: String(pagina), limite: String(LIMITE) });
       if (filtroTipo.value) parametros.set('tipo', filtroTipo.value);
       if (filtroPersona.value) parametros.set('idUsuario', filtroPersona.value);
       if (campoFechaDesde.value) parametros.set('fechaDesde', campoFechaDesde.value);
       if (campoFechaHasta.value) parametros.set('fechaHasta', campoFechaHasta.value);
-      const eventos = await api.get(`/auditoria/recientes${parametros.toString() ? `?${parametros}` : ''}`);
+      const { total, items } = await api.get(`/auditoria/recientes?${parametros}`);
       vaciar(resultado);
-      if (!eventos.length) {
-        resultado.appendChild(estadoVacio(parametros.toString() ? 'No hay eventos que coincidan con lo buscado.' : 'Todavía no hay eventos registrados.'));
+      const hayFiltros = parametros.has('tipo') || parametros.has('idUsuario') || parametros.has('fechaDesde') || parametros.has('fechaHasta');
+      if (!items.length) {
+        resultado.appendChild(estadoVacio(hayFiltros ? 'No hay eventos que coincidan con lo buscado.' : 'Todavía no hay eventos registrados.'));
         return;
       }
       resultado.appendChild(el('p', { class: 'campo-ayuda' }, 'Últimos eventos de todos los trabajos. Escribe arriba para filtrar por uno en particular.'));
-      resultado.appendChild(el('ol', { class: 'lista-bitacora' }, ...eventos.map((e) => filaEvento(e, { mostrarCodigo: true }))));
+      resultado.appendChild(el('ol', { class: 'lista-bitacora' }, ...items.map((e) => filaEvento(e, { mostrarCodigo: true }))));
+      piePagina.appendChild(paginador({ pagina, llena: pagina * LIMITE < total, alCambiar: (p) => { pagina = p; cargarRecientes(); } }));
     } catch (err) {
       vaciar(resultado);
       if (err instanceof ApiError && err.status === 400) {
@@ -438,6 +446,7 @@ export function renderBitacora(main, sesion, irA) {
   async function cargarTrabajo(codigo) {
     vaciar(resultado);
     vaciar(contenedorAviso);
+    vaciar(piePagina);
     botonQuitarFiltro.hidden = false;
     filaFiltrosExtra.hidden = true;
     resultado.appendChild(estadoCarga());
