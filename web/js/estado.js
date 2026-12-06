@@ -33,6 +33,22 @@ export function consumirBanderaSesionExpirada() {
   return { motivo };
 }
 
+// Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): tras aprobar una propuesta, el
+// detalle del trabajo resalta de inmediato la sección "Materiales" (ya movida cerca del principio
+// de la pantalla), en vez de dejar que la persona la encuentre por su cuenta. Una sola vez, igual
+// que la bandera de sesión expirada: si se recarga la página o se visita otro trabajo, no vuelve a resaltarse.
+let codigoDestacarMateriales = null;
+
+export function marcarDestacarMateriales(codigo) {
+  codigoDestacarMateriales = codigo;
+}
+
+export function consumirDestacarMateriales(codigo) {
+  if (codigoDestacarMateriales !== codigo) return false;
+  codigoDestacarMateriales = null;
+  return true;
+}
+
 export async function cerrarSesion() {
   try {
     await api.post('/auth/logout', {});

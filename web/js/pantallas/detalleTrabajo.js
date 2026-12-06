@@ -4,6 +4,7 @@ import { api, ApiError } from '../api.js';
 import { el, vaciar, aviso, abrirDialogoConfirmacion, abrirDialogoMotivo, enlaceVolver, etiquetaCampo, describirErrorApi } from '../ui.js';
 import { chipEstado, chipEstadoDiseno, textoDecisionDiseno, chipAtrasado, listaEtapas, estadoCarga, estadoError, formatoFecha, formatoFechaHora, filaEvento, textoEtapaActualSiguiente } from '../componentes.js';
 import { tienePermiso, INICIO_POR_ROL } from '../permisos.js';
+import { consumirDestacarMateriales } from '../estado.js';
 
 const MOTIVOS_DETENER = [
   'Falta materia prima',
@@ -66,6 +67,30 @@ export function renderDetalleTrabajo(main, sesion, codigo) {
     // chips de abajo, qué etapa va ahora y cuál sigue (o que el trabajo ya terminó / aún no empieza).
     contenedor.appendChild(el('p', { class: 'campo-ayuda' }, textoEtapaActualSiguiente(trabajo)));
 
+    // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): "Materiales" cerca del
+    // principio del detalle (antes quedaba 4.º de 5 bloques, después de "Etapas" y "Versiones de
+    // diseño" — había que bajar bastante para registrar o revisar materiales recién aprobado un
+    // diseño). El permiso decide QUIÉN lo ve; el estado, CUÁNDO se puede registrar (igual que antes).
+    let seccionMateriales = null;
+    if (tienePermiso(sesion.rol, 'MATERIAL_VER')) {
+      seccionMateriales = el('div', { id: 'seccion-materiales' },
+        el('h2', {}, 'Materiales'),
+      );
+      const listaMateriales = el('ul', { class: 'lista-reglas' });
+      seccionMateriales.appendChild(listaMateriales);
+      cargarMateriales(listaMateriales, trabajo.estado);
+      // HM-02 (Informe 3 / pruebas manuales, 21-11-2026): el formulario se veía incluso en un
+      // trabajo ya TERMINADO (sin sentido: ya no hay nada que producir).
+      if (tienePermiso(sesion.rol, 'MATERIAL_REGISTRAR') && trabajo.estado !== 'TERMINADO') {
+        seccionMateriales.appendChild(formularioMaterial(trabajo, listaMateriales));
+      }
+      contenedor.appendChild(seccionMateriales);
+      if (consumirDestacarMateriales(trabajo.codigo)) {
+        seccionMateriales.classList.add('seccion-destacada');
+        seccionMateriales.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      }
+    }
+
     contenedor.appendChild(el('h2', {}, 'Etapas'));
     contenedor.appendChild(listaEtapas(trabajo.etapas));
     const vigente = trabajo.estado === 'EN_PRODUCCION' ? trabajo.etapas.find((e) => e.estado === 'EN_CURSO') : null;
@@ -89,19 +114,6 @@ export function renderDetalleTrabajo(main, sesion, codigo) {
         el('p', { class: 'campo-ayuda' }, `Diseñador: ${d.disenador || '—'} · enviado ${formatoFechaHora(d.enviado_en)}`),
         (() => { const texto = textoDecisionDiseno(d); return texto ? el('p', { class: 'campo-ayuda' }, texto) : null; })(),
       ))));
-    }
-
-    if (tienePermiso(sesion.rol, 'MATERIAL_VER')) {
-      contenedor.appendChild(el('h2', {}, 'Materiales'));
-      const listaMateriales = el('ul', { class: 'lista-reglas' });
-      contenedor.appendChild(listaMateriales);
-      cargarMateriales(listaMateriales, trabajo.estado);
-      // HM-02 (Informe 3 / pruebas manuales, 21-11-2026): el formulario se veía incluso en un
-      // trabajo ya TERMINADO (sin sentido: ya no hay nada que producir). El permiso decide QUIÉN
-      // puede verlo; el estado decide CUÁNDO, igual que ya hace el servidor.
-      if (tienePermiso(sesion.rol, 'MATERIAL_REGISTRAR') && trabajo.estado !== 'TERMINADO') {
-        contenedor.appendChild(formularioMaterial(trabajo, listaMateriales));
-      }
     }
 
     contenedor.appendChild(el('h2', {}, 'Historial'));

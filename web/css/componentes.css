@@ -379,3 +379,15 @@ dialog.dialogo::backdrop { background: rgba(9, 19, 43, .7); }
   }
   .tabla-simple .celda-acciones { justify-content: flex-start; }
 }
+
+/* Resalta brevemente una sección a la que se acaba de llevar a la persona (hoy solo "Materiales"
+   tras aprobar una propuesta, Fase A de la revisión de UX, Prompt 4, 05-12-2026), sin dejar el
+   color para siempre (se apaga solo, con la misma sección ya quieta en su lugar). */
+.seccion-destacada {
+  border-radius: var(--radio-tarjeta);
+  animation: destacar-fondo 2.5s ease-out 1;
+}
+@keyframes destacar-fondo {
+  0% { background-color: var(--color-superficie-destacada); box-shadow: 0 0 0 2px var(--color-borde); }
+  100% { background-color: transparent; box-shadow: 0 0 0 2px transparent; }
+}
