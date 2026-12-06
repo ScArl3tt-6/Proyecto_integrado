@@ -107,6 +107,20 @@ describe('Pruebas de integración - flujo completo de un trabajo de bordado', ()
     expect(res.body.grupos.EN_CURSO[0]).toHaveProperty('area_responsable', 'Diseño');
   });
 
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): Producción/Administración
+  // pidieron acotar el Panel general por código o descripción, igual que ya existía en otras listas.
+  test('CP-104 "busqueda" acota el panel por código o por descripción', async () => {
+    const porDescripcion = await koto.get('/api/panel?busqueda=letrero');
+    expect(porDescripcion.status).toBe(200);
+    const codigosPorDescripcion = Object.values(porDescripcion.body.grupos).flat().map((t) => t.descripcion);
+    expect(codigosPorDescripcion.every((d) => /letrero/i.test(d))).toBe(true);
+    expect(codigosPorDescripcion.length).toBeGreaterThan(0);
+
+    const sinCoincidencias = await koto.get('/api/panel?busqueda=esto-no-existe-en-ningun-trabajo');
+    expect(Object.values(sinCoincidencias.body.grupos).flat()).toEqual([]);
+    expect(sinCoincidencias.body.totales).toEqual({ EN_CURSO: 0, ATRASADO: 0, DETENIDO: 0, TERMINADO: 0 });
+  });
+
   test('CP-15 integración PostgreSQL-MongoDB: detalle del diseño y bitácora del trabajo', async () => {
     const detalle = await marcela.get(`/api/disenos/${idDisenoV2}`);
     // idDiseno (no id_diseno): la pantalla de Producción arma el enlace para ver el archivo con este

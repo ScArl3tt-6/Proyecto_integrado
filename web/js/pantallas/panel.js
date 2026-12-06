@@ -1,5 +1,5 @@
 import { api } from '../api.js';
-import { el, vaciar } from '../ui.js';
+import { el, vaciar, etiquetaCampo, conEspera } from '../ui.js';
 import { estadoVacio, estadoCarga, estadoError, chipEstado, selectorOrden, ordenarPorOpcion, barraFiltros } from '../componentes.js';
 
 const GRUPOS = [
@@ -12,12 +12,16 @@ const GRUPOS = [
 export function renderPanel(main, sesion, irA) {
   const contenedor = el('section', { class: 'contenedor' }, el('h1', {}, 'Panel general'));
   const tilesNodo = el('div', { class: 'panel-tiles' });
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): buscador por código o
+  // descripción, además del filtro por área y el orden que ya existían.
+  const campoBusqueda = el('input', { id: 'busqueda-panel', type: 'search', placeholder: 'Ej.: KT-2026-0005 o "poleras"' });
   const filtroArea = el('select', { id: 'filtro-area' }, el('option', { value: '' }, 'Todas las áreas'));
   let orden = 'entrega_proxima';
   const ordenNodo = selectorOrden({ id: 'orden-panel', valor: orden, alCambiar: (v) => { orden = v; pintarLista(); } });
   const listaNodo = el('div', { class: 'lista-trabajos' });
   contenedor.appendChild(tilesNodo);
   contenedor.appendChild(barraFiltros(
+    el('div', { class: 'campo' }, etiquetaCampo('Buscar por código o descripción', { for: 'busqueda-panel', opcional: true }), campoBusqueda),
     el('div', { class: 'campo' }, el('label', { for: 'filtro-area' }, 'Filtrar por área'), filtroArea),
     ordenNodo.campo,
   ));
@@ -28,6 +32,7 @@ export function renderPanel(main, sesion, irA) {
   let panel = null;
   let grupoActivo = 'ATRASADO';
   filtroArea.addEventListener('change', pintarLista);
+  campoBusqueda.addEventListener('input', conEspera(cargar));
   cargar();
 
   async function cargar() {
@@ -35,7 +40,8 @@ export function renderPanel(main, sesion, irA) {
     vaciar(listaNodo);
     listaNodo.appendChild(estadoCarga());
     try {
-      panel = await api.get('/panel');
+      const busqueda = campoBusqueda.value.trim() ? `?busqueda=${encodeURIComponent(campoBusqueda.value.trim())}` : '';
+      panel = await api.get(`/panel${busqueda}`);
       if (!panel.totales.ATRASADO) grupoActivo = 'EN_CURSO';
       pintarTiles();
       poblarAreas();
@@ -77,9 +83,10 @@ export function renderPanel(main, sesion, irA) {
       return;
     }
     listaNodo.appendChild(el('table', { class: 'tabla-simple' },
-      el('thead', {}, el('tr', {}, el('th', {}, 'Código'), el('th', {}, 'Tipo'), el('th', {}, 'Estado'), el('th', {}, 'Área'), el('th', {}, 'Días en etapa'), el('th', {}))),
+      el('thead', {}, el('tr', {}, el('th', {}, 'Código'), el('th', {}, 'Descripción'), el('th', {}, 'Tipo'), el('th', {}, 'Estado'), el('th', {}, 'Área'), el('th', {}, 'Días en etapa'), el('th', {}))),
       el('tbody', {}, ...filas.map((t) => el('tr', {},
         el('td', { 'data-label': 'Código' }, el('span', { class: 'codigo-trabajo' }, t.codigo)),
+        el('td', { 'data-label': 'Descripción' }, t.descripcion),
         el('td', { 'data-label': 'Tipo' }, t.tipo),
         el('td', { 'data-label': 'Estado' }, chipEstado(t.estado)),
         el('td', { 'data-label': 'Área' }, t.area_responsable || '—'),

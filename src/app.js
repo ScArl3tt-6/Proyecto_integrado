@@ -4,7 +4,8 @@ const express = require('express');
 const helmet = require('helmet');
 const cookieParser = require('cookie-parser');
 const { rateLimit } = require('express-rate-limit');
-const { autenticar, autorizar, verificarCsrf, manejarErrores } = require('./middleware/seguridad');
+const { z } = require('zod');
+const { autenticar, autorizar, verificarCsrf, validar, manejarErrores } = require('./middleware/seguridad');
 const { crearServicioBitacora } = require('./modulos/auditoria/servicioBitacora');
 const { crearServicioAutenticacion } = require('./modulos/auth/servicioAutenticacion');
 const { crearServicioTrabajos } = require('./modulos/trabajos/servicioTrabajos');
@@ -80,7 +81,11 @@ function crearApp({ entorno, pg, mongoDb, registro = console }) {
   app.use('/api/catalogos', sesion, rutasCatalogos(servicios));
   // Sin "sesion" a propósito: se usa antes de ingresar, desde la propia pantalla de ingreso.
   app.use('/api/demo', rutasDemo({ pg, entorno }));
-  app.get('/api/panel', sesion, autorizar('PANEL_VER'), async (req, res) => res.json(await servicios.panel.resumen()));
+  // "busqueda" (Fase A de la revisión de UX, Prompt 4, 05-12-2026): acota el panel por código o
+  // descripción, igual que ya existe en otras listas.
+  const esquemaPanel = z.strictObject({ busqueda: z.string().trim().min(1).max(60).optional() });
+  app.get('/api/panel', sesion, autorizar('PANEL_VER'), validar(esquemaPanel, 'query'),
+    async (req, res) => res.json(await servicios.panel.resumen(new Date(), req.datos.query)));
 
   app.use('/api', (req, res) => res.status(404).json({ error: 'Recurso no encontrado' }));
 
