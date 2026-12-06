@@ -181,6 +181,48 @@ function crearServicioDisenos({ pg, mongoDb, bitacora, entorno }) {
     return { total: totalRows[0].n, items: rows };
   }
 
+  // Historial de decisiones ya tomadas (aprobadas y rechazadas): Fase A de la revisión de UX por
+  // perfil (Prompt 4, 05-12-2026) — Producción señaló que "Aprobaciones" solo mostraba lo
+  // pendiente, sin forma de revisar una decisión ya tomada. Mismo patrón que pendientes() (búsqueda
+  // ILIKE parametrizada, orden, paginación), pero ordenado por fecha de DECISIÓN, no de envío.
+  async function decididos({ decision, busqueda, orden = 'recientes', pagina = 1, limite = 20 } = {}) {
+    const condiciones = ["d.estado <> 'PENDIENTE'"];
+    const valores = [];
+    if (decision) {
+      valores.push(decision);
+      condiciones.push(`d.estado = $${valores.length}`);
+    }
+    if (busqueda) {
+      valores.push(`%${busqueda}%`);
+      condiciones.push(`(t.codigo ILIKE $${valores.length} OR t.descripcion ILIKE $${valores.length})`);
+    }
+    const whereSql = condiciones.join(' AND ');
+    const ordenSql = orden === 'antiguos' ? 'ap.decidido_en ASC' : 'ap.decidido_en DESC';
+
+    const { rows: totalRows } = await pg.query(
+      `SELECT COUNT(*)::int AS n
+         FROM diseno d JOIN trabajo t ON t.id_trabajo = d.id_trabajo JOIN aprobacion_diseno ap ON ap.id_diseno = d.id_diseno
+        WHERE ${whereSql}`,
+      valores,
+    );
+    const valoresPagina = [...valores, limite, (pagina - 1) * limite];
+    const { rows } = await pg.query(
+      `SELECT d.id_diseno AS "idDiseno", d.version, d.estado AS decision, t.codigo, tt.nombre AS tipo, t.descripcion,
+              u.nombre AS disenador, ua.nombre AS aprobador, ap.decidido_en, ap.motivo
+         FROM diseno d
+         JOIN trabajo t ON t.id_trabajo = d.id_trabajo
+         JOIN tipo_trabajo tt ON tt.id_tipo = t.id_tipo
+         JOIN usuario u ON u.id_usuario = d.id_disenador
+         JOIN aprobacion_diseno ap ON ap.id_diseno = d.id_diseno
+         JOIN usuario ua ON ua.id_usuario = ap.id_aprobador
+        WHERE ${whereSql}
+        ORDER BY ${ordenSql}
+        LIMIT $${valoresPagina.length - 1} OFFSET $${valoresPagina.length}`,
+      valoresPagina,
+    );
+    return { total: totalRows[0].n, items: rows };
+  }
+
   // Consulta integrada: estado relacional + documento de la propuesta. Incluye quién creó la
   // solicitud y quién envió esta versión, y cuál sería la primera etapa de producción si se
   // aprueba (punto 4 de la revisión del equipo, 19-11-2026: trazabilidad completa ANTES de decidir,
@@ -204,7 +246,7 @@ function crearServicioDisenos({ pg, mongoDb, bitacora, entorno }) {
     return { ...rows[0], propuesta: documento };
   }
 
-  return { enviarPropuesta, decidir, detalle, pendientes, obtenerArchivo };
+  return { enviarPropuesta, decidir, detalle, pendientes, decididos, obtenerArchivo };
 }
 
 module.exports = { crearServicioDisenos };

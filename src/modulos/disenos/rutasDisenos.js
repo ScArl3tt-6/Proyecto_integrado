@@ -45,6 +45,15 @@ const esquemaPendientes = z.strictObject({
   pagina: z.coerce.number().int().min(1).max(500).default(1),
   limite: z.coerce.number().int().min(1).max(50).default(20),
 });
+// Historial de decisiones (Fase A de la revisión de UX, Prompt 4, 05-12-2026): "recientes"/"antiguos"
+// ordenan por fecha de DECISIÓN (no de envío, a diferencia de /pendientes).
+const esquemaDecididos = z.strictObject({
+  decision: z.enum(['APROBADO', 'RECHAZADO']).optional(),
+  busqueda: z.string().trim().min(1).max(60).optional(),
+  orden: z.enum(['recientes', 'antiguos']).default('recientes'),
+  pagina: z.coerce.number().int().min(1).max(500).default(1),
+  limite: z.coerce.number().int().min(1).max(50).default(20),
+});
 
 function rutasDisenos({ disenos, entorno }) {
   const r = express.Router();
@@ -64,6 +73,10 @@ function rutasDisenos({ disenos, entorno }) {
 
   r.get('/pendientes', autorizar('DISENO_APROBAR'), validar(esquemaPendientes, 'query'), async (req, res) => {
     res.json(await disenos.pendientes(req.datos.query));
+  });
+
+  r.get('/decididos', autorizar('DISENO_APROBAR'), validar(esquemaDecididos, 'query'), async (req, res) => {
+    res.json(await disenos.decididos(req.datos.query));
   });
 
   r.get('/:idDiseno', autorizar('DISENO_VER'),
