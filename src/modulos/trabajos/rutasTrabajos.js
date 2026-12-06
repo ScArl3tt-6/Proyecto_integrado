@@ -18,6 +18,10 @@ const esquemaSolicitud = z.strictObject({
 const esquemaPaginacion = z.strictObject({
   pagina: z.coerce.number().int().min(1).max(500).default(1),
   limite: z.coerce.number().int().min(1).max(50).default(20),
+  // Fase C de la revisión de UX por perfil (Prompt 4, 06-12-2026): casilla opcional "Solo
+  // atrasados" en "Mis actividades". Solo se declara el valor "true" (ausente = sin filtro): no
+  // hace falta un "false" explícito, igual que "conEtapas" más abajo.
+  soloAtrasados: z.literal('true').optional(),
 });
 // Mismo orden en todas las listas de trabajos de la app (punto 3 de la revisión del equipo,
 // 20-11-2026): "entrega_proxima" por fecha_compromiso, "recientes"/"antiguos" por creado_en.

@@ -52,6 +52,11 @@
 .campo input:focus-visible, .campo select:focus-visible { outline-offset: 0; }
 .campo input[aria-invalid="true"] { border-color: var(--error-tx); }
 
+/* Casilla con su etiqueta: toda la fila es el área táctil (44px), no solo el cuadrado nativo
+   (Fase C de la revisión de UX por perfil, Prompt 4, 06-12-2026: "Solo atrasados" en Mis actividades). */
+.campo-casilla { display: flex; align-items: center; gap: var(--espacio-2); min-height: 44px; margin-bottom: var(--espacio-2); }
+.campo-casilla input { width: 20px; height: 20px; }
+
 /* Selector de archivos: el botón nativo ("Choose Files") no se puede traducir ni pintar con el
    estilo de la app (punto 11 de la revisión del equipo, 19-11-2026); se reemplaza por un botón
    normal que dispara el campo real, oculto con ".visualmente-oculto". */

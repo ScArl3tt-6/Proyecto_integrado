@@ -3,7 +3,15 @@ import { el, vaciar, aviso, abrirDialogoConfirmacion } from '../ui.js';
 import { estadoVacio, estadoCarga, estadoError, chipAtrasado, chipResponsable, paginador, filaEvento } from '../componentes.js';
 
 export function renderMisActividades(main, sesion, irA) {
-  const contenedor = el('section', { class: 'contenedor' }, el('h1', {}, 'Mis actividades'));
+  // Fase C de la revisión de UX por perfil (Prompt 4, 06-12-2026): casilla opcional para acotar a
+  // solo lo atrasado (la lista ya es acotada a lo accionable ahora mismo y ya viene ordenada por
+  // fecha de entrega; esto solo ayuda cuando hay varias páginas). Mejora de usabilidad, no
+  // corresponde a ninguna HU.
+  const casillaAtrasados = el('input', { type: 'checkbox', id: 'solo-atrasados' });
+  const contenedor = el('section', { class: 'contenedor' },
+    el('h1', {}, 'Mis actividades'),
+    el('label', { class: 'campo-casilla' }, casillaAtrasados, ' Solo atrasados'),
+  );
   const listaNodo = el('div', { class: 'lista-trabajos' });
   const piePagina = el('div');
   contenedor.appendChild(listaNodo);
@@ -11,6 +19,7 @@ export function renderMisActividades(main, sesion, irA) {
   main.appendChild(contenedor);
 
   let pagina = 1;
+  casillaAtrasados.addEventListener('change', () => { pagina = 1; cargar(); });
   cargar();
 
   async function cargar() {
@@ -18,14 +27,16 @@ export function renderMisActividades(main, sesion, irA) {
     vaciar(piePagina);
     listaNodo.appendChild(estadoCarga());
     try {
-      const actividades = await api.get(`/trabajos/mis-actividades?pagina=${pagina}&limite=20`);
+      const soloAtrasados = casillaAtrasados.checked ? '&soloAtrasados=true' : '';
+      const actividades = await api.get(`/trabajos/mis-actividades?pagina=${pagina}&limite=20${soloAtrasados}`);
       vaciar(listaNodo);
       if (!actividades.length) {
         // Punto 7 de la revisión del equipo (20-11-2026): no bastaba con decir que no había
         // actividades — había que explicar por qué, para que no se lea como una falla.
-        listaNodo.appendChild(estadoVacio(pagina === 1
-          ? 'No tienes actividades en este momento. Aparecerán aquí apenas Producción apruebe un diseño cuya primera etapa sea de tu área, o cuando te toque la etapa siguiente de un trabajo ya en curso.'
-          : 'No hay más actividades.'));
+        let mensaje = 'No tienes actividades en este momento. Aparecerán aquí apenas Producción apruebe un diseño cuya primera etapa sea de tu área, o cuando te toque la etapa siguiente de un trabajo ya en curso.';
+        if (pagina > 1) mensaje = 'No hay más actividades.';
+        else if (casillaAtrasados.checked) mensaje = 'No tienes actividades atrasadas en este momento.';
+        listaNodo.appendChild(estadoVacio(mensaje));
       } else {
         for (const actividad of actividades) listaNodo.appendChild(tarjetaActividad(actividad, sesion));
       }
