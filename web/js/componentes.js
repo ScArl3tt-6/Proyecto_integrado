@@ -63,15 +63,20 @@ export function detalleEvento(evento) {
 }
 
 // Una fila de la bitácora (texto humano, no el código interno), compartida por la Bitácora de
-// Administración, "Mis actividades" y el historial dentro del detalle de un trabajo (punto 2 de la
-// revisión del equipo, 19-11-2026). "mostrarCodigo" solo tiene sentido en la vista general (no
-// filtrada a un único trabajo, donde repetirlo en cada fila sería ruido).
+// Administración, "Novedades", "Mis actividades" y el historial dentro del detalle de un trabajo
+// (punto 2 de la revisión del equipo, 19-11-2026). "mostrarCodigo" solo tiene sentido en una vista
+// general (no filtrada a un único trabajo, donde repetirlo en cada fila sería ruido); ahí el código
+// es además un atajo directo al detalle de ESE trabajo (Fase B de la revisión de UX por perfil,
+// Prompt 4, 06-12-2026: antes había que volver a buscarlo a mano en otra pantalla). Mejora de
+// usabilidad, no corresponde a ninguna HU.
 export function filaEvento(evento, { mostrarCodigo = false } = {}) {
   return el('li', { class: 'tarjeta' },
     el('p', {},
       el('strong', {}, TEXTO_EVENTO[evento.tipo] || evento.tipo),
       ' · ', formatoFechaHora(evento.fecha),
-      mostrarCodigo && evento.entidad?.tipo === 'trabajo' ? ` · ${evento.entidad.codigo}` : null,
+      mostrarCodigo && evento.entidad?.tipo === 'trabajo'
+        ? [' · ', el('a', { href: `#/trabajos/${evento.entidad.codigo}` }, evento.entidad.codigo)]
+        : null,
       // "leida" solo viene en eventos de Novedades (punto 3 de la revisión del equipo, 20-11-2026,
       // segunda vuelta); en Bitácora/historial el campo no existe y este chip nunca aparece.
       evento.leida === false ? ' ' : null,

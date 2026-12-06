@@ -235,6 +235,11 @@ export function renderDecidirDiseno(main, sesion, idDiseno, irA) {
     // solo después — a quién corresponde esta propuesta y quién la envió.
     contenedor.appendChild(el('p', { class: 'campo-ayuda' },
       `Solicitó: ${diseno.vendedor} (Vendedor) · Propuesta enviada por: ${diseno.disenador} (Diseño)`));
+    // Fase B de la revisión de UX por perfil (Prompt 4, 06-12-2026): atajo a las etapas, materiales
+    // e historial del trabajo (antes había que volver a "Aprobaciones", buscarlo de nuevo e
+    // ingresar desde ahí, perdiendo de vista esta propuesta). Mejora de usabilidad, no corresponde
+    // a ninguna HU.
+    contenedor.appendChild(el('a', { class: 'boton boton-secundario', href: `#/trabajos/${diseno.codigo}` }, 'Ver detalle completo del trabajo'));
 
     if (propuesta.archivos?.length) {
       contenedor.appendChild(el('h2', {}, 'Archivos'));
