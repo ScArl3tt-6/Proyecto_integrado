@@ -10,10 +10,17 @@
 .tarjeta-ingreso { width: 100%; max-width: 380px; }
 .tarjeta-ingreso h1 { font-size: var(--texto-20); margin-bottom: 4px; }
 .tarjeta-ingreso .subtitulo { color: var(--color-texto-secundario); margin-bottom: var(--espacio-3); font-size: var(--texto-14); }
-/* Login de demostración (SST_MODO_DEMO): vacía y sin margen cuando no hay cuentas que mostrar. */
+/* Login de demostración (SST_MODO_DEMO): vacía y sin margen cuando no hay cuentas que mostrar.
+   Rejilla pareja (DEF, Fase A de la revisión de UX, 05-12-2026): antes era una fila con
+   "flex-wrap" que se desordenaba según el largo del nombre de cada perfil ("Operario
+   Sublimación" quedaba más ancho que el resto y rompía la fila). Con una grilla de columnas
+   iguales, cada botón ocupa la misma celda sin importar su texto. 3 columnas en escritorio, 2 en
+   pantallas angostas (texto más largo envuelve dentro del botón, nunca desborda). */
 .seccion-demo:empty { margin: 0; }
 .seccion-demo:not(:empty) { margin-top: var(--espacio-3); }
-.seccion-demo .filtros-lista { flex-wrap: wrap; }
+.rejilla-demo { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--espacio-2); }
+.rejilla-demo .boton { width: 100%; }
+.aviso-demo-corto { margin: var(--espacio-2) 0 0; text-align: center; }
 
 .seccion-cuenta { max-width: 480px; }
 /* La regla general "* + h2" (base.css) no alcanza al título de "Verificación en dos pasos": queda
@@ -43,4 +50,5 @@
 
 @media (max-width: 759px) {
   .pantalla-ingreso { padding: var(--espacio-2); align-items: flex-start; padding-top: var(--espacio-5); }
+  .rejilla-demo { grid-template-columns: repeat(2, 1fr); }
 }

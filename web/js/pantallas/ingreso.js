@@ -250,6 +250,10 @@ export function renderIngreso(main, irA) {
   // Login de demostración (prompt AWS, 04-12-2026): solo existe si el servidor tiene
   // SST_MODO_DEMO=1 (si no, /api/demo/cuentas responde 404 y aquí no se muestra nada). Un botón
   // rellena correo y contraseña; la persona igual debe presionar "Ingresar", como pidió el docente.
+  // Rejilla pareja (3 por fila, 2 en pantallas angostas vía CSS) en vez de una fila que se
+  // desordena según el largo del nombre de cada perfil, y aviso corto DEBAJO de los botones (antes
+  // era una caja grande de tres líneas encima, compitiendo con el formulario real) — Fase A de la
+  // revisión de UX por perfil (Prompt 4, 05-12-2026).
   const contenedorDemo = el('div', { class: 'seccion-demo' });
   api.get('/demo/cuentas').then((cuentas) => {
     if (!Array.isArray(cuentas) || !cuentas.length) return;
@@ -264,8 +268,8 @@ export function renderIngreso(main, irA) {
       });
       return boton;
     });
-    contenedorDemo.appendChild(aviso('info', 'MODO DEMOSTRACIÓN: estos botones solo existen para la presentación, nunca en un uso real.'));
-    contenedorDemo.appendChild(el('div', { class: 'filtros-lista', role: 'group', 'aria-label': 'Cuentas de demostración' }, ...botones));
+    contenedorDemo.appendChild(el('div', { class: 'rejilla-demo', role: 'group', 'aria-label': 'Cuentas de demostración' }, ...botones));
+    contenedorDemo.appendChild(el('p', { class: 'campo-ayuda aviso-demo-corto' }, 'Modo demostración: estos botones solo existen para la presentación.'));
   }).catch(() => { /* 404 (apagado) o 503 (sin sembrar todavía): no se muestra nada */ });
 
   main.appendChild(
