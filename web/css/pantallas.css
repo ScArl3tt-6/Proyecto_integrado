@@ -11,16 +11,53 @@
 .tarjeta-ingreso h1 { font-size: var(--texto-20); margin-bottom: 4px; }
 .tarjeta-ingreso .subtitulo { color: var(--color-texto-secundario); margin-bottom: var(--espacio-3); font-size: var(--texto-14); }
 /* Login de demostración (SST_MODO_DEMO): vacía y sin margen cuando no hay cuentas que mostrar.
-   Rejilla pareja (DEF, Fase A de la revisión de UX, 05-12-2026): antes era una fila con
-   "flex-wrap" que se desordenaba según el largo del nombre de cada perfil ("Operario
-   Sublimación" quedaba más ancho que el resto y rompía la fila). Con una grilla de columnas
-   iguales, cada botón ocupa la misma celda sin importar su texto. 3 columnas en escritorio, 2 en
-   pantallas angostas (texto más largo envuelve dentro del botón, nunca desborda). */
+   Rejilla de 3 columnas IGUALES ("minmax(0, 1fr)", no solo "1fr": por sí solo "1fr" sigue dejando
+   que una celda crezca más allá de su cupo cuando el contenido no puede partirse en más de una
+   línea -- "Sublimación" es una sola palabra -- empujando a la tercera columna fuera del borde de
+   la tarjeta, defecto visto en la URL pública el 06-12-2026). "min-width: 0" en cada celda y
+   "overflow-wrap: anywhere" en el texto del botón son el mismo seguro, por si algún texto futuro
+   es aún más largo. Por debajo de 420px, 2 columnas (para que "Administración" no se corte). */
 .seccion-demo:empty { margin: 0; }
 .seccion-demo:not(:empty) { margin-top: var(--espacio-3); }
-.rejilla-demo { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--espacio-2); }
-.rejilla-demo .boton { width: 100%; }
-.aviso-demo-corto { margin: var(--espacio-2) 0 0; text-align: center; }
+.etiqueta-demo {
+  margin: 0 0 6px;
+  font-size: var(--texto-12);
+  color: var(--color-texto-secundario);
+  text-align: center;
+}
+.rejilla-demo {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.boton-demo {
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 6px;
+  font-size: var(--texto-14);
+  text-align: center;
+  overflow-wrap: anywhere;
+  hyphens: auto;
+  white-space: normal;
+}
+.aviso-demo-corto {
+  margin: var(--espacio-2) 0 0;
+  padding: 8px 10px;
+  display: flex;
+  align-items: flex-start;
+  gap: 6px;
+  min-width: 0;
+  background: var(--aviso-bg);
+  border: 1px solid var(--aviso-tx);
+  border-radius: var(--radio-tarjeta);
+  color: var(--aviso-tx);
+  font-size: 13px;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.aviso-demo-corto span:first-child { font-weight: 700; flex: none; }
+.aviso-demo-corto span:last-child { min-width: 0; overflow-wrap: anywhere; }
 
 .seccion-cuenta { max-width: 480px; }
 /* La regla general "* + h2" (base.css) no alcanza al título de "Verificación en dos pasos": queda
@@ -50,5 +87,9 @@
 
 @media (max-width: 759px) {
   .pantalla-ingreso { padding: var(--espacio-2); align-items: flex-start; padding-top: var(--espacio-5); }
-  .rejilla-demo { grid-template-columns: repeat(2, 1fr); }
+}
+/* Solo por debajo de 420px (no 759px): a 420-759px ya caben las 3 columnas sin desbordar, y
+   pasar a 2 antes de lo necesario dejaría una celda sola y vacía en la última fila. */
+@media (max-width: 420px) {
+  .rejilla-demo { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

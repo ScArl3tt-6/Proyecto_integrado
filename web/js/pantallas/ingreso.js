@@ -250,15 +250,22 @@ export function renderIngreso(main, irA) {
   // Login de demostración (prompt AWS, 04-12-2026): solo existe si el servidor tiene
   // SST_MODO_DEMO=1 (si no, /api/demo/cuentas responde 404 y aquí no se muestra nada). Un botón
   // rellena correo y contraseña; la persona igual debe presionar "Ingresar", como pidió el docente.
-  // Rejilla pareja (3 por fila, 2 en pantallas angostas vía CSS) en vez de una fila que se
-  // desordena según el largo del nombre de cada perfil, y aviso corto DEBAJO de los botones (antes
-  // era una caja grande de tres líneas encima, compitiendo con el formulario real) — Fase A de la
-  // revisión de UX por perfil (Prompt 4, 05-12-2026).
+  // Corrección (revisión del equipo contra la URL pública, 06-12-2026): la grilla de la Fase A
+  // (05-12-2026) seguía desbordando la tarjeta a ciertos anchos porque "1fr" por sí solo no evita
+  // que una celda crezca más allá de su cupo cuando el contenido no puede partirse (p. ej.
+  // "Sublimación" como una sola palabra); con minmax(0, 1fr) + min-width: 0 + overflow-wrap:
+  // anywhere en cada celda, ninguna columna puede empujar a las demás fuera del borde. Las
+  // etiquetas de los botones se acortan ("Sublimación" en vez de "Operario Sublimación"); el
+  // nombre completo queda en aria-label/title para quien use lector de pantalla o pase el mouse.
+  const TEXTO_CORTO_DEMO = { 'Operario Sublimación': 'Sublimación' };
   const contenedorDemo = el('div', { class: 'seccion-demo' });
   api.get('/demo/cuentas').then((cuentas) => {
     if (!Array.isArray(cuentas) || !cuentas.length) return;
     const botones = cuentas.map((c) => {
-      const boton = el('button', { type: 'button', class: 'boton boton-secundario' }, c.etiqueta);
+      const textoCorto = TEXTO_CORTO_DEMO[c.etiqueta] || c.etiqueta;
+      const boton = el('button', {
+        type: 'button', class: 'boton boton-secundario boton-demo', 'aria-label': c.etiqueta, title: c.etiqueta,
+      }, textoCorto);
       boton.addEventListener('click', () => {
         limpiarErroresCampo();
         vaciar(contenedorAviso);
@@ -268,8 +275,12 @@ export function renderIngreso(main, irA) {
       });
       return boton;
     });
+    contenedorDemo.appendChild(el('p', { class: 'etiqueta-demo' }, 'Cuentas de demostración'));
     contenedorDemo.appendChild(el('div', { class: 'rejilla-demo', role: 'group', 'aria-label': 'Cuentas de demostración' }, ...botones));
-    contenedorDemo.appendChild(el('p', { class: 'campo-ayuda aviso-demo-corto' }, 'Modo demostración: estos botones solo existen para la presentación.'));
+    contenedorDemo.appendChild(el('p', { class: 'aviso-demo-corto' },
+      el('span', { 'aria-hidden': 'true' }, '!'),
+      el('span', {}, 'Modo demostración: estos botones solo existen para la presentación.'),
+    ));
   }).catch(() => { /* 404 (apagado) o 503 (sin sembrar todavía): no se muestra nada */ });
 
   main.appendChild(

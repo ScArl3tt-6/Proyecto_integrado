@@ -126,7 +126,14 @@ main#app { display: block; min-height: 60vh; flex: 1; min-width: 0; }
 
 @media (max-width: 759px) {
   .contenedor { padding: var(--espacio-2); }
-  .diseno-app { flex-direction: column; }
+  /* "align-items: flex-start" (regla base) deja a "main#app" con ancho "shrink-to-fit": por
+     debajo de 759px, con ".nav-principal" ya fuera del flujo ("position: fixed", ver abajo), ese
+     cálculo de ajuste al contenido podía dar un resultado algunos px MAYOR que el ancho real del
+     viewport (defecto encontrado a 344px con la prueba automática de no desborde de PARTE 1,
+     06-12-2026: toda la página quedaba con desplazamiento horizontal aunque ningún elemento
+     visible se saliera de su tarjeta). "stretch" fuerza a "main" a ocupar el ancho completo
+     disponible, como ya ocurre en escritorio.*/
+  .diseno-app { flex-direction: column; align-items: stretch; }
   .nav-principal {
     position: fixed;
     bottom: 0;
