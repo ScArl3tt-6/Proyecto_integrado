@@ -1,5 +1,5 @@
 import { api, ApiError } from '../api.js';
-import { el, vaciar, aviso, abrirDialogoConfirmacion, enlaceVolver, etiquetaCampo, describirErrorApi } from '../ui.js';
+import { el, vaciar, aviso, abrirDialogoConfirmacion, enlaceVolver, etiquetaCampo, describirErrorApi, conEspera } from '../ui.js';
 import { tarjetaTrabajo, estadoVacio, estadoCarga, estadoError, selectorOrden, ordenarPorOpcion, barraFiltros } from '../componentes.js';
 
 const CAMPOS_PROPUESTA = { archivos: 'Archivos', 'archivos.0.nombre': 'Archivos', 'archivos.0.contenidoBase64': 'Archivos', comentario: 'Comentario' };
@@ -28,14 +28,23 @@ const FILTROS = [
 export function renderBandejaDiseno(main, sesion, irA) {
   let filtroActivo = 'TODOS';
   let orden = 'entrega_proxima';
+  let busqueda = '';
   let datos = null;
 
+  // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): buscador por código o
+  // descripción (reusa "busqueda", ya soportado por el servidor en GET /trabajos) y un contador
+  // junto a cada chip de sección, para no tener que contar tarjetas a ojo con la bandeja llena.
+  const campoBusqueda = el('input', { id: 'busqueda-bandeja-diseno', type: 'search', placeholder: 'Ej.: KT-2026-0005 o "poleras"' });
+  const buscar = conEspera(() => { busqueda = campoBusqueda.value.trim(); cargar(); });
+  campoBusqueda.addEventListener('input', buscar);
   const filaFiltros = el('div', { class: 'filtros-lista', role: 'group', 'aria-label': 'Filtrar bandeja de diseño' });
   const ordenNodo = selectorOrden({ id: 'orden-bandeja-diseno', valor: orden, alCambiar: (v) => { orden = v; pintarLista(); } });
   const listaNodo = el('div', { class: 'lista-trabajos' });
   const contenedor = el('section', { class: 'contenedor' },
-    el('h1', {}, 'Bandeja de diseño'), filaFiltros, barraFiltros(ordenNodo.campo),
+    el('h1', {}, 'Bandeja de diseño'),
+    barraFiltros(el('div', { class: 'campo' }, etiquetaCampo('Buscar por código o descripción', { for: 'busqueda-bandeja-diseno', opcional: true }), campoBusqueda), ordenNodo.campo),
     ordenNodo.ayuda,
+    filaFiltros,
     listaNodo,
   );
   main.appendChild(contenedor);
@@ -43,13 +52,25 @@ export function renderBandejaDiseno(main, sesion, irA) {
   pintarFiltros();
   cargar();
 
+  function contarFiltro(clave) {
+    if (!datos) return null;
+    const { porTomar, enDiseno, enAprobacion, aprobados, motivos } = datos;
+    if (clave === 'TODOS') return porTomar.length + enDiseno.length + enAprobacion.length + aprobados.length;
+    if (clave === 'POR_TOMAR') return porTomar.length;
+    if (clave === 'EN_DISENO') return enDiseno.length;
+    if (clave === 'RECHAZADOS') return enDiseno.filter((t) => motivos[t.codigo]).length;
+    if (clave === 'EN_APROBACION') return enAprobacion.length;
+    return aprobados.length;
+  }
+
   function pintarFiltros() {
     vaciar(filaFiltros);
     for (const f of FILTROS) {
       const activo = filtroActivo === f.clave;
+      const n = contarFiltro(f.clave);
       const boton = el('button', {
         type: 'button', class: `boton boton-chip ${activo ? 'boton-primario' : 'boton-secundario'}`, 'aria-pressed': String(activo),
-      }, f.etiqueta);
+      }, n === null ? f.etiqueta : `${f.etiqueta} (${n})`);
       boton.addEventListener('click', () => { filtroActivo = f.clave; pintarFiltros(); pintarLista(); });
       filaFiltros.appendChild(boton);
     }
@@ -59,7 +80,8 @@ export function renderBandejaDiseno(main, sesion, irA) {
     vaciar(listaNodo);
     listaNodo.appendChild(estadoCarga());
     try {
-      const trabajos = await api.get('/trabajos?limite=50');
+      const filtro = busqueda ? `&busqueda=${encodeURIComponent(busqueda)}` : '';
+      const trabajos = await api.get(`/trabajos?limite=50${filtro}`);
       const porTomar = trabajos.filter((t) => t.estado === 'SOLICITADO');
       const enDiseno = trabajos.filter((t) => t.estado === 'EN_DISENO');
       // Incluye PENDIENTE_APROBACION (DEF-29/DEF-42): antes de este arreglo, el trabajo desaparecía por
@@ -69,9 +91,11 @@ export function renderBandejaDiseno(main, sesion, irA) {
       const aprobados = trabajos.filter((t) => t.estado === 'EN_PRODUCCION');
       const motivos = await motivosDeRechazo(enDiseno);
       datos = { porTomar, enDiseno, enAprobacion, aprobados, motivos };
+      pintarFiltros();
       pintarLista();
     } catch {
       datos = null;
+      pintarFiltros();
       vaciar(listaNodo);
       listaNodo.appendChild(estadoError('No pudimos cargar la bandeja. Revisa tu conexión e inténtalo otra vez.', cargar));
     }
@@ -140,7 +164,10 @@ export function renderBandejaDiseno(main, sesion, irA) {
       if (!confirmado) return;
       try {
         await api.post(`/trabajos/${trabajo.codigo}/tomar-diseno`, {});
-        cargar();
+        // Fase A de la revisión de UX por perfil (Prompt 4, 05-12-2026): antes volvía a la misma
+        // bandeja y había que ubicar la tarjeta de nuevo en "En diseño" para recién ahí presionar
+        // "Enviar propuesta" — un paso de más que el equipo señaló. Directo al formulario.
+        irA(`#/disenos/${trabajo.codigo}/enviar`);
       } catch {
         listaNodo.prepend(aviso('error', 'No pudimos tomar la solicitud. Inténtalo otra vez.'));
       }
