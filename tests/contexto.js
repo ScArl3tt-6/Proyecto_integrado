@@ -17,14 +17,31 @@ function requerida(nombre) {
   return valor;
 }
 
+// Dos veces (42 min y 18 min) una corrida completa de "npm run pruebas" quedó colgada porque el
+// teardown de una sola suite se trababa sin límite de tiempo (conectar o consultar podía esperar
+// para siempre). Ninguna espera de limpieza de este archivo puede quedar sin un tope: si algo no
+// termina a tiempo, se reporta como fallo (no se esconde) pero nunca bloquea el resto de la corrida.
+const TIEMPO_LIMITE_TEARDOWN_MS = 15000;
+function conTiempoLimite(promesa, ms, etiqueta) {
+  let temporizador;
+  const limite = new Promise((_, reject) => {
+    temporizador = setTimeout(() => reject(new Error(`${etiqueta}: no terminó en ${ms} ms`)), ms);
+  });
+  return Promise.race([promesa, limite]).finally(() => clearTimeout(temporizador));
+}
+
 // Base PostgreSQL real y temporal (sst_prueba_xxxx), creada con el rol sst_pruebas (CREATEDB, sin
 // superusuario) y destruida al terminar la suite. La contraseña del superusuario postgres nunca
 // se necesita para esto.
 async function crearBasePruebaPostgres() {
   const urlPruebas = requerida('SST_PG_PRUEBAS_URL');
   const nombreBase = `sst_prueba_${crypto.randomBytes(4).toString('hex')}`;
+  // connectionTimeoutMillis/query_timeout: por defecto pg espera para siempre tanto para conectar
+  // como para que responda una consulta; sin esto, un servidor sobrecargado cuelga el teardown en
+  // vez de fallar rápido.
+  const opcionesAdmin = { connectionString: urlPruebas, connectionTimeoutMillis: 5000, query_timeout: 8000 };
 
-  const administracion = new Client({ connectionString: urlPruebas });
+  const administracion = new Client(opcionesAdmin);
   await administracion.connect();
   await administracion.query(`CREATE DATABASE ${nombreBase}`);
   await administracion.end();
@@ -32,17 +49,27 @@ async function crearBasePruebaPostgres() {
   const urlBasePrueba = new URL(urlPruebas);
   urlBasePrueba.pathname = `/${nombreBase}`;
 
-  const clienteEsquema = new Client({ connectionString: urlBasePrueba.toString() });
+  const clienteEsquema = new Client({ connectionString: urlBasePrueba.toString(), connectionTimeoutMillis: 5000, query_timeout: 8000 });
   await clienteEsquema.connect();
   await clienteEsquema.query(fs.readFileSync(path.join(__dirname, '..', 'src', 'db', 'esquema.sql'), 'utf8'));
   await clienteEsquema.query(fs.readFileSync(path.join(__dirname, '..', 'src', 'db', 'semilla.sql'), 'utf8'));
   await clienteEsquema.end();
 
   async function destruir() {
-    const administracion2 = new Client({ connectionString: urlPruebas });
+    const administracion2 = new Client(opcionesAdmin);
     await administracion2.connect();
-    await administracion2.query(`DROP DATABASE IF EXISTS ${nombreBase} WITH (FORCE)`);
-    await administracion2.end();
+    try {
+      // No depender solo de "WITH (FORCE)" para soltar conexiones que hayan quedado abiertas a
+      // esta base (por ejemplo, si el pool de la app todavía no terminó de cerrarse): se cortan
+      // explícitamente antes de intentar el DROP, igual que pide la causa raíz ya diagnosticada.
+      await administracion2.query(
+        'SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = $1 AND pid <> pg_backend_pid()',
+        [nombreBase],
+      );
+      await administracion2.query(`DROP DATABASE IF EXISTS ${nombreBase} WITH (FORCE)`);
+    } finally {
+      await administracion2.end().catch(() => {});
+    }
   }
 
   return { url: urlBasePrueba.toString(), destruir };
@@ -64,7 +91,21 @@ async function crearContexto({ envolverMongo, entornoExtra = {} } = {}) {
   const basePruebaPg = await crearBasePruebaPostgres();
   const pgReal = await crearBaseRelacional(basePruebaPg.url);
   // Los servicios solo conocen pg.close(): se envuelve para que además borre la base temporal.
-  const pg = { ...pgReal, close: async () => { await pgReal.close(); await basePruebaPg.destruir(); } };
+  // Cerrar el pool local y soltar la base temporal no dependen uno del otro: si pool.end()
+  // quedara esperando un cliente que nunca se liberó, el DROP DATABASE ... WITH (FORCE) de todos
+  // modos corta esa conexión en el servidor, en vez de esperar a que pool.end() termine primero
+  // (antes era secuencial: un pool.end() colgado nunca dejaba llegar al DROP).
+  const pg = {
+    ...pgReal,
+    close: async () => {
+      const resultados = await Promise.allSettled([
+        conTiempoLimite(pgReal.close(), TIEMPO_LIMITE_TEARDOWN_MS, 'PostgreSQL: pool.end()'),
+        conTiempoLimite(basePruebaPg.destruir(), TIEMPO_LIMITE_TEARDOWN_MS, 'PostgreSQL: destruir la base temporal'),
+      ]);
+      const fallos = resultados.filter((r) => r.status === 'rejected').map((r) => r.reason.message);
+      if (fallos.length) throw new Error(fallos.join(' | '));
+    },
+  };
 
   const nombreBaseMongo = `sst_prueba_${crypto.randomBytes(4).toString('hex')}`;
   const { cliente, db } = await crearBaseDocumental(requerida('SST_MONGO_PRUEBAS_URI'), nombreBaseMongo);
@@ -106,9 +147,15 @@ async function crearContexto({ envolverMongo, entornoExtra = {} } = {}) {
   }
 
   async function cerrar() {
-    await db.dropDatabase();
-    await cliente.close();
-    await pg.close();
+    // Mongo y PostgreSQL se cierran en paralelo, cada uno con su propio límite de tiempo: así, el
+    // teardown completo de esta función nunca puede tardar más que TIEMPO_LIMITE_TEARDOWN_MS, sin
+    // importar cuál de los dos se cuelgue.
+    const resultados = await Promise.allSettled([
+      conTiempoLimite((async () => { await db.dropDatabase(); await cliente.close(); })(), TIEMPO_LIMITE_TEARDOWN_MS, 'MongoDB: dropDatabase/close'),
+      conTiempoLimite(pg.close(), TIEMPO_LIMITE_TEARDOWN_MS, 'PostgreSQL: close'),
+    ]);
+    const fallos = resultados.filter((r) => r.status === 'rejected').map((r) => r.reason.message);
+    if (fallos.length) throw new Error(`cerrar(): ${fallos.join(' | ')}`);
   }
 
   return { app, pg, mongoDb: db, servicios, usuarios, iniciarSesion, cerrar };
@@ -127,4 +174,4 @@ function fechaEnDias(dias) {
   return d.toISOString().slice(0, 10);
 }
 
-module.exports = { crearContexto, CABECERAS, fechaEnDias };
+module.exports = { crearContexto, CABECERAS, fechaEnDias, conTiempoLimite, TIEMPO_LIMITE_TEARDOWN_MS };
