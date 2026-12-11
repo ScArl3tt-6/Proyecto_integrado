@@ -27,6 +27,7 @@
     "db:cifrar-mfa": "node scripts/db/cifrar-mfa-en-reposo.js",
     "db:corregir-permisos-restablecimiento": "node scripts/db/corregir-permisos-restablecimiento.js",
     "db:limpiar-datos-qa": "node scripts/db/limpiar-datos-qa.js",
+    "demo:limpiar": "node scripts/db/limpiar-para-presentacion.js",
     "respaldo": "node scripts/respaldo/respaldar.js",
     "respaldo:probar": "node scripts/respaldo/probar-restauracion.js",
     "respaldo:mongo-horario": "node scripts/respaldo/respaldar-mongo-horario.js",

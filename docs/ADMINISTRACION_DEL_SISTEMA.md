@@ -95,3 +95,35 @@ el acceso, `npm run admin:enlace` genera un enlace de recuperación con el mismo
 Ninguno de los dos comandos tiene endpoint web ni imprime ni guarda secretos fuera de la terminal de
 quien los ejecuta. El diseño evita que Administración (o quien comprometa esa cuenta) conozca o fije
 la contraseña de cualquier otra persona del sistema.
+
+## 6. Dejar la base lista para presentarle el sistema al cliente (desde el 11-12-2026)
+
+Antes de mostrarle el sistema a Kotoduo (o a la comisión), conviene dejar la base solo con las seis
+cuentas de demostración, sin trabajos reales de prueba ni cuentas creadas durante el desarrollo. Hay
+un comando pensado para repetirse cada vez que haga falta:
+
+```
+npm run respaldo              # 1) respaldo completo primero (confirma que existe en S3)
+npm run demo:limpiar -- --si  # 2) borra todo lo que no sea una de las seis cuentas de demostración
+```
+
+O, en el servidor, el envoltorio que hace ambos pasos en orden: `infra/aws/demo-limpiar.sh`.
+
+**Qué borra `demo:limpiar`:** todos los trabajos, etapas, diseños, aprobaciones y materiales de
+trabajo; todas las sesiones y todos los enlaces de restablecimiento de contraseña (de cualquier
+cuenta); todas las propuestas de diseño, los archivos de GridFS y los eventos de la Bitácora en
+MongoDB; y cualquier cuenta de `usuario` cuyo correo no sea una de las seis de
+`scripts/sembrar-demo.js` (`koto@kotoduo.test`, `marcela@kotoduo.test`, `valentina@kotoduo.test`,
+`jorge@kotoduo.test`, `luis@kotoduo.test`, `camila@kotoduo.test`) — con eso se van también cuentas
+reales creadas con `admin:crear` para pruebas o para el equipo, si ya no corresponde que sigan ahí.
+
+**Qué *no* toca:** los catálogos (`rol`, `area`, `tipo_trabajo`, `etapa_plantilla`, `material`), el
+esquema, y de las seis cuentas de demostración, su contraseña y su secreto MFA (solo se reinician
+`intentos_fallidos` y `bloqueado_hasta`, para que ninguna quede bloqueada el día de la
+presentación). El modo demostración (`SST_MODO_DEMO`) no se toca: si estaba encendido, sigue
+encendido.
+
+Exige `--si` porque borra datos reales sin posibilidad de deshacerlo desde la propia aplicación — el
+respaldo del paso 1 es la forma de deshacerlo si algo salió mal. Verifica el resultado con conteos
+antes/después (cuentas, trabajos, eventos de Bitácora, propuestas, archivos); si algo no quedó en
+cero donde debía, termina con código de error en vez de decir que todo salió bien.
