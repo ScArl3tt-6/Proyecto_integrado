@@ -1,0 +1,11 @@
+[Unit]
+Description=Respaldo horario de MongoDB de SST Kotoduo (sube a S3, mongo-horario/)
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=sst
+Group=sst
+WorkingDirectory=/opt/sst-kotoduo
+EnvironmentFile=/etc/sst-kotoduo/.env
+ExecStart=/usr/bin/npm run respaldo:mongo-horario

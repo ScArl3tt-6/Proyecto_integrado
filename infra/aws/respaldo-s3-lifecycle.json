@@ -1,0 +1,23 @@
+{
+  "Rules": [
+    {
+      "ID": "limpiar-versiones-antiguas",
+      "Filter": {},
+      "Status": "Enabled",
+      "NoncurrentVersionExpiration": { "NoncurrentDays": 35, "NewerNoncurrentVersions": 7 },
+      "Expiration": { "ExpiredObjectDeleteMarker": false }
+    },
+    {
+      "ID": "respaldo-diario-7-dias",
+      "Filter": {},
+      "Status": "Enabled",
+      "Expiration": { "Days": 7 }
+    },
+    {
+      "ID": "respaldo-horario-mongo-2-dias",
+      "Filter": { "Prefix": "mongo-horario/" },
+      "Status": "Enabled",
+      "Expiration": { "Days": 2 }
+    }
+  ]
+}

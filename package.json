@@ -29,6 +29,8 @@
     "db:limpiar-datos-qa": "node scripts/db/limpiar-datos-qa.js",
     "respaldo": "node scripts/respaldo/respaldar.js",
     "respaldo:probar": "node scripts/respaldo/probar-restauracion.js",
+    "respaldo:mongo-horario": "node scripts/respaldo/respaldar-mongo-horario.js",
+    "respaldo:probar-mongo-horario": "node scripts/respaldo/probar-restauracion-mongo-horario.js",
     "verificar": "node scripts/verificar-entorno.js",
     "docs:guia-bases": "node scripts/generar-guia-bases.js",
     "entorno:verificacion": "node scripts/entorno-efimero.js"

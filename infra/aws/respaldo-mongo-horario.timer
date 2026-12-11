@@ -1,0 +1,10 @@
+[Unit]
+Description=Ejecuta el respaldo horario de MongoDB de SST Kotoduo (meta: perder como maximo 1 hora de datos)
+
+[Timer]
+OnCalendar=hourly
+Persistent=true
+RandomizedDelaySec=120
+
+[Install]
+WantedBy=timers.target
