@@ -577,7 +577,14 @@ QA", 53/53 y 55/55 OK).
    resultados" (si no hay ninguna atrasada) explica que no hay actividades atrasadas, no el mensaje
    general.
 2. Desmarca la casilla. **Esperado:** vuelven a verse todas.
+3. Con la casilla marcada, toca "Comenzar etapa" en la atrasada. **Esperado (DEF-62):** la tarjeta
+   desaparece de esta vista filtrada (ya no es candidata a elegir); sigue viéndose, con sus botones
+   de "Completar etapa"/"Liberar etapa", en la lista sin la casilla marcada.
 
 **Confirmado, 06-12-2026:** `tests/integracion/misActividadesFiltro.test.js` (CP-107); verificado
 con navegador real contra la URL pública ("La casilla 'Solo atrasados' oculta un trabajo no
 atrasado" y "Al desmarcar... el trabajo vuelve a aparecer", 55/55 OK).
+
+**Confirmado, 11-12-2026 (paso 3, DEF-62):** `tests/integracion/misActividadesFiltro.test.js`
+(CP-108); verificado con navegador real local a 1280px y 390px (la tarjeta desaparece de la vista
+filtrada apenas se toma la etapa, en ambos anchos).

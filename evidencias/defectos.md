@@ -1870,3 +1870,25 @@ completa para el informe (sección de validación de resultados).
   Panel general, para que se vea por qué coincidió una búsqueda.
 - **Estado:** Corregido y verificado (CP-104, `tests/integracion/flujoTrabajo.test.js`, en verde;
   `npm run pruebas` completo también en verde).
+
+## DEF-62 — La casilla "Solo atrasados" seguía mostrando una etapa ya tomada en "Mis actividades"
+
+- **Encontrado el 11-12-2026**, reportado por el equipo sobre el perfil Operario: con "Solo
+  atrasados" marcada, una etapa atrasada no desaparecía de la lista filtrada al tomarla (botón
+  "Comenzar etapa"); seguía viéndose como si todavía estuviera por elegir.
+- **Reproducido** con un trabajo de Bordado atrasado (`fechaCompromiso` en el pasado) en
+  `EN_PRODUCCION`: contra un servidor local real, con Luis (Operario de Bordado) y navegador real
+  (Playwright) a 1280px y 390px, marcar "Solo atrasados" mostraba la tarjeta; tras tocar "Comenzar
+  etapa" la tarjeta seguía visible y la casilla seguía marcada, en ambos anchos.
+- **Causa confirmada:** `actividadesDeMiArea()` (`src/modulos/trabajos/servicioTrabajos.js`)
+  aplicaba `soloAtrasados` solo sobre `fecha_compromiso < CURRENT_DATE`, sin mirar
+  `id_responsable`. Tomar la etapa no cambia la fecha comprometida, así que la fila seguía
+  cumpliendo el filtro aunque ya tuviera dueño.
+- **Corrección:** el filtro `soloAtrasados` ahora exige además `et.id_responsable IS NULL`: ese
+  filtro existe para elegir qué etapa *sin tomar* conviene priorizar, y una etapa ya tomada deja de
+  ser candidata a elegir (sigue visible, con su estado real, en la lista sin filtro).
+- **Estado:** Corregido y verificado. Prueba nueva: CP-108 en
+  `tests/integracion/misActividadesFiltro.test.js` (toma la etapa y confirma que desaparece con el
+  filtro pero sigue en la lista sin filtro, con `atrasado: true` y el responsable correcto).
+  Repetido con navegador real a 1280px y 390px: la tarjeta desaparece de la vista filtrada apenas se
+  toma la etapa, en ambos anchos. `npm run lint` y `npm run pruebas` completos en verde (138/138).

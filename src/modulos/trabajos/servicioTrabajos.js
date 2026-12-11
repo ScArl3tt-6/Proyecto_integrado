@@ -42,6 +42,11 @@ function crearServicioTrabajos({ pg, bitacora }) {
   // de esta consulta ya están en EN_PRODUCCION (nunca TERMINADO), así que "atrasado" se reduce
   // exactamente a "la fecha comprometida ya pasó" — el mismo criterio de estaAtrasado() para ese
   // caso, sin duplicar su regla de TERMINADO (que aquí nunca aplica).
+  // DEF (revisión del equipo, 11-12-2026): este filtro existe para elegir qué etapa SIN TOMAR
+  // conviene priorizar; una vez que alguien ya la tomó deja de ser candidata a elegir (el resto del
+  // área ya la ve "En curso por <nombre>" en la lista sin filtro), así que también exige
+  // id_responsable NULL. Antes solo miraba la fecha: la etapa que el propio operario recién tomaba
+  // seguía contando como "atrasada" y no desaparecía de esta vista filtrada.
   async function actividadesDeMiArea(usuario, { pagina = 1, limite = 20, soloAtrasados = false } = {}) {
     const { rows } = await pg.query(
       `SELECT t.codigo, tt.nombre AS tipo, t.descripcion, t.cantidad, t.fecha_compromiso, t.estado AS estado_trabajo,
@@ -54,7 +59,7 @@ function crearServicioTrabajos({ pg, bitacora }) {
          LEFT JOIN etapa_plantilla ep_sig ON ep_sig.id_tipo = t.id_tipo AND ep_sig.orden = ep.orden + 1
          LEFT JOIN usuario ur ON ur.id_usuario = et.id_responsable
         WHERE ep.id_area = $1 AND et.estado = 'EN_CURSO' AND t.estado = 'EN_PRODUCCION'
-          ${soloAtrasados ? 'AND t.fecha_compromiso < CURRENT_DATE' : ''}
+          ${soloAtrasados ? "AND t.fecha_compromiso < CURRENT_DATE AND et.id_responsable IS NULL" : ''}
         ORDER BY t.fecha_compromiso ASC
         LIMIT $2 OFFSET $3`,
       [usuario.idArea, limite, (pagina - 1) * limite],

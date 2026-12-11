@@ -38,4 +38,20 @@ describe('"Mis actividades" admite la casilla "Solo atrasados"', () => {
 
     expect((await luis.get('/api/trabajos/mis-actividades?soloAtrasados=false')).status).toBe(400); // solo se declara "true" (ausente = sin filtro)
   });
+
+  // DEF (revisión del equipo, 11-12-2026): "Solo atrasados" ayuda a elegir qué etapa SIN TOMAR
+  // conviene priorizar; una vez tomada deja de ser candidata a elegir, así que debe desaparecer de
+  // esta vista filtrada aunque la fecha siga vencida (sigue visible en la lista sin filtro).
+  test('CP-108 una etapa atrasada deja de aparecer con "soloAtrasados" apenas alguien la toma', async () => {
+    await luis.post(`/api/trabajos/${codigoAtrasado}/etapas/1/comenzar`);
+
+    const conFiltro = await luis.get('/api/trabajos/mis-actividades?limite=50&soloAtrasados=true');
+    expect(conFiltro.body.map((a) => a.codigo)).not.toContain(codigoAtrasado);
+
+    const sinFiltro = await luis.get('/api/trabajos/mis-actividades?limite=50');
+    const fila = sinFiltro.body.find((a) => a.codigo === codigoAtrasado);
+    expect(fila).toBeDefined();
+    expect(fila.atrasado).toBe(true);
+    expect(fila.id_responsable).toBe(ctx.usuarios.luis.idUsuario);
+  });
 });
