@@ -1,0 +1,107 @@
+Tarea 2 (respaldos más frecuentes) — 11-12-2026, contra el servidor real (EC2 18.211.57.43 / RDS sst-kotoduo-db).
+
+== (a) PostgreSQL (RDS): solo lectura, sin cambios ==
+
+$ aws rds describe-db-instances --db-instance-identifier sst-kotoduo-db \
+    --query 'DBInstances[0].{Id:DBInstanceIdentifier,Backup_retention_days:BackupRetentionPeriod,Backup_window:PreferredBackupWindow,Latest_restorable_time:LatestRestorableTime,Multi_AZ:MultiAZ,Status:DBInstanceStatus}' --output table
+
+---------------------------------------------------------
+|                  DescribeDBInstances                  |
++-------------------------+-----------------------------+
+|  Backup_retention_days  |  7                          |
+|  Backup_window          |  04:01-04:31                |
+|  Id                     |  sst-kotoduo-db             |
+|  Latest_restorable_time |  2026-12-11T22:04:29+00:00  |
+|  Multi_AZ               |  False                      |
+|  Status                 |  available                  |
++-------------------------+-----------------------------+
+
+Hora del servidor en el momento de la lectura (date -u): 2026-12-11T22:07:31+00:00
+Rezago real del punto restaurable más reciente: ~3 minutos (22:07:31 - 22:04:29).
+
+Conclusión: los respaldos automáticos de RDS SÍ están activos (retención 7 días), con
+restauración a un punto en el tiempo (PITR) de pocos minutos de rezago — ya cumple la meta de
+máximo 1 hora de pérdida para PostgreSQL. No se cambió nada (instrucción explícita de la Tarea 2a).
+No se ejecutó una restauración real de RDS (crear una instancia nueva desde un punto en el tiempo)
+porque la instrucción pedía solo lectura; el RTO de una restauración de RDS por PITR no está
+medido por esta sesión.
+
+== (b) MongoDB: respaldo horario nuevo (mongodump) a S3, con retención por capas ==
+
+Antes: un solo respaldo diario combinado (PostgreSQL + MongoDB), timer "respaldo-diario.timer"
+(03:00 todos los días), sin regla de expiración por edad en S3 (solo limpieza de versiones viejas
+a los 35 días).
+
+Cambio aplicado:
+- Nuevo script scripts/respaldo/respaldar-mongo-horario.js (mongodump --gzip --archive, solo
+  MongoDB) + infra/aws/respaldo-mongo-horario.service/.timer (OnCalendar=hourly).
+- Instalado y habilitado en el servidor con infra/aws/respaldo-instalar-timers.sh (actualizado).
+- Política de ciclo de vida de S3 actualizada (infra/aws/respaldo-s3-lifecycle.json), aplicada con
+  "aws s3api put-bucket-lifecycle-configuration": respaldo horario de MongoDB (prefijo
+  "mongo-horario/") expira a los 2 días; el respaldo diario combinado (PostgreSQL + MongoDB, sin
+  prefijo, como ya existía) expira a los 7 días. La regla de limpieza de versiones viejas (35 días)
+  se deja igual.
+- Limpieza local: respaldar-mongo-horario.js conserva como máximo las últimas 48 copias locales
+  (SST_RESPALDO_HORARIO_RETENER) en respaldos/mongo-horario/, sin crecer sin límite en el disco de
+  la EC2 (29 GiB totales, 4,2 GiB usados al momento de este cambio).
+
+Primera ejecución manual (systemctl start respaldo-mongo-horario.service):
+  Respaldo horario de MongoDB (mongodump --gzip --archive)...
+    listo: mongo_sst_kotoduo_2026-12-11_22-15-12.archive.gz (1.2 s)
+  Subiendo a s3://sst-kotoduo-respaldos-7x4k2/mongo-horario/...
+    subido.
+  Respaldo horario completo en 1.2 s. Carpeta local: /opt/sst-kotoduo/respaldos/mongo-horario (se
+  conservan como máximo 48; se borraron 0 copias locales viejas).
+  systemctl status: code=exited, status=0/SUCCESS.
+
+Timer instalado y habilitado (systemctl list-timers 'respaldo-*'):
+  NEXT                             LEFT  UNIT                           ACTIVATES
+  Fri 2026-12-11 23:00:25 UTC      45min respaldo-mongo-horario.timer   respaldo-mongo-horario.service
+  Sat 2026-12-12 03:00:53 UTC    4h 46min respaldo-diario.timer         respaldo-diario.service
+  Fri 2027-01-01 04:00:00 UTC  2sem 6día respaldo-prueba.timer         respaldo-prueba.service
+
+== (c) Prueba de restauración (bases temporales, nunca la real) ==
+
+$ npm run respaldo:probar-mongo-horario   (respaldo horario de MongoDB, descargado de S3)
+  Descargando s3://sst-kotoduo-respaldos-7x4k2/mongo-horario/mongo_sst_kotoduo_2026-12-11_22-15-12.archive.gz ...
+  Documentos por colección (base temporal restaurada vs. base real AHORA):
+    propuestas_diseno: 7 (en la base real: 7)
+    bitacora_eventos: 382 (en la base real: 382)
+    disenos.files: 7 (en la base real: 7)
+    disenos.chunks: 12 (en la base real: 12)
+  Tiempos: descarga de S3 1097 ms; mongorestore 482 ms; total 1579 ms.
+  Base temporal "sst_restauracion_horario" eliminada.
+
+$ npm run respaldo:probar   (respaldo diario combinado existente, PostgreSQL + MongoDB, re-ejecutado
+  hoy para una medición fresca — la de evidencias/aws_2026-12-04/respaldo_servidor_real.txt quedó
+  con datos mucho más chicos, 7 días atrás)
+  Filas por tabla: OK (12 tablas, incluye trabajo: 8, etapa_trabajo: 14, diseno: 7, etc.)
+  Documentos por colección: todas OK contra la base real (propuestas_diseno 7, bitacora_eventos
+  382, disenos.files 7, disenos.chunks 12).
+  Vínculo de los 7 diseños: 7 con propuesta y archivo completo (1 490 768 bytes en GridFS), 0 sin
+  propuesta, 0 con archivo faltante. Resultado: OK.
+  Tiempos: PostgreSQL 1092 ms; MongoDB 328 ms; total 1420 ms.
+  Bases temporales "sst_restauracion" eliminadas.
+
+== Resumen de RPO/RTO medidos (11-12-2026) ==
+
+PostgreSQL (RDS):
+  RPO: ~3-5 minutos (rezago real medido de LatestRestorableTime), vía el respaldo automático y PITR
+       de RDS, sin cambios de esta sesión. Retención: 7 días.
+  RTO: NO medido para una restauración real de RDS (requeriría crear una instancia nueva; fuera de
+       alcance de "solo lectura" de la Tarea 2a). Como respaldo de respaldo (no es el mecanismo
+       principal), el pg_restore del dump lógico diario (pg_dump/pg_restore, scripts/respaldo/)
+       tardó 1092 ms sobre una base de prueba — no sustituye ni representa el tiempo de un PITR real
+       de RDS.
+
+MongoDB:
+  RPO: hasta ~60 minutos (nuevo respaldo horario; antes hasta 24 horas con el respaldo diario). No
+       hay restauración a un punto en el tiempo nativa (Mongo corre en la propia EC2, no es un
+       servicio administrado) — el peor caso real es "justo antes del siguiente respaldo horario".
+  RTO: medido en este mismo servidor: 1579 ms (descarga de S3 1097 ms + mongorestore 482 ms) para
+       restaurar el último respaldo horario en una base temporal. El respaldo diario combinado
+       (mismo mongorestore) tardó 328 ms.
+
+Ninguno de estos dos números de RTO es "cero": ambos representan el tiempo medido de restaurar en
+una base TEMPORAL de prueba, en este servidor, con el volumen de datos actual (chico, de
+demostración). No se afirma pérdida cero ni tiempo de recuperación cero en ningún caso.

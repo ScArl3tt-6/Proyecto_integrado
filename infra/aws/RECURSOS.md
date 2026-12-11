@@ -29,7 +29,7 @@ lista quede completa.
 
 | Recurso | Nombre / ID | Notas |
 |---|---|---|
-| S3 (creado a mano, antes de esta sesión) | `sst-kotoduo-respaldos-7x4k2` | Privado, versionado. Destino de `npm run respaldo` vía `aws s3 cp` con el rol de la instancia (sin credenciales en el servidor). Timers: `infra/aws/respaldo-diario.timer` / `respaldo-prueba.timer`, instalados, habilitados y probados manualmente el 04-12-2026 (respaldo y restauración de prueba exitosos, ver `evidencias/aws_2026-12-04/respaldo_servidor_real.txt`). |
+| S3 (creado a mano, antes de esta sesión) | `sst-kotoduo-respaldos-7x4k2` | Privado, versionado. Destino de `npm run respaldo` vía `aws s3 cp` con el rol de la instancia (sin credenciales en el servidor). Timers: `infra/aws/respaldo-diario.timer` / `respaldo-prueba.timer`, instalados, habilitados y probados manualmente el 04-12-2026 (respaldo y restauración de prueba exitosos, ver `evidencias/aws_2026-12-04/respaldo_servidor_real.txt`). Desde el 11-12-2026 (Tarea 2, meta de 1 hora de pérdida máxima): también `respaldo-mongo-horario.timer` (MongoDB cada hora, prefijo `mongo-horario/`). Ciclo de vida (`infra/aws/respaldo-s3-lifecycle.json`): respaldo horario expira a los 2 días, respaldo diario combinado a los 7 días, versiones viejas a los 35 días. |
 
 ## Servidor (dentro de la EC2, no son recursos de AWS aparte)
 

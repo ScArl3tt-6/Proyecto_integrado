@@ -58,13 +58,13 @@ Tabla 4. Tareas de mantención programadas.
 
 | **N.º** | **Tarea**                                                                                                                  | **Frecuencia**          | **Herramienta**                               | **Responsable** | **Registro**                                | **Estado hoy** |
 |---------|----------------------------------------------------------------------------------------------------------------------------|-------------------------|-----------------------------------------------|-----------------|---------------------------------------------|----------------|
-| 1       | Respaldo completo de PostgreSQL y de MongoDB (con archivos)                                                                | Diaria                  | pg_dump y mongodump, programados en Windows   | Catalina        | Archivo con fecha y registro de resultado   | Existe (local). En el servidor de AWS: Se implementa — timers de systemd instalados (`infra/aws/respaldo-diario.timer`, sube a S3), pero todavía sin habilitar porque falta `SST_PG_PROPIETARIO_URL` (ver docs/DESPLIEGUE_AWS.md). |
+| 1       | Respaldo completo de PostgreSQL y de MongoDB (con archivos); MongoDB además cada hora (Tarea 2, 11-12-2026, meta de 1 hora de pérdida máxima) | Diaria (MongoDB: cada hora) | pg_dump y mongodump, programados en Windows; en AWS: `respaldo-diario.timer` + `respaldo-mongo-horario.timer` | Catalina        | Archivo con fecha y registro de resultado   | Existe (local y en AWS). En el servidor de AWS: timers de systemd instalados y habilitados (`infra/aws/respaldo-diario.timer`, `infra/aws/respaldo-mongo-horario.timer`, suben a S3 con retención por capas, `infra/aws/respaldo-s3-lifecycle.json`). |
 | 2       | Comprobar que PostgreSQL y MongoDB están activos y que la aplicación responde; correr npm run verificar tras cada reinicio | Diaria y tras reinicios | npm run verificar                             | Turno           | Resultado 13 de 13                          | Existe         |
 | 3       | Revisar la Bitácora y las cuentas con intentos fallidos o bloqueadas                                                       | Semanal                 | Pantalla Bitácora                             | Catalina        | Nota en el registro de mantención           | Existe         |
 | 4       | Revisar espacio en disco y tamaño de las bases                                                                             | Semanal                 | Explorador de Windows; pgAdmin y Compass      | Catalina        | Nota en el registro de mantención           | Existe         |
 | 5       | Correr todas las pruebas automáticas y el análisis estático                                                                | Semanal                 | npm run pruebas · npm run lint                | Malia           | Salida de la corrida                        | Existe         |
 | 6       | Revisar la integración continua y las alertas de dependencias                                                              | Semanal                 | GitHub Actions · npm audit                    | Génesis         | Corrida en verde o defecto abierto          | Existe         |
-| 7       | Probar la restauración del último respaldo en una base temporal                                                            | Mensual                 | pg_restore y mongorestore a una base distinta | Catalina        | Informe de la prueba con el tiempo que tomó | Existe (local). En el servidor de AWS: Se implementa — mismo bloqueo que la tarea 1 (`infra/aws/respaldo-prueba.timer` instalado, sin habilitar). |
+| 7       | Probar la restauración del último respaldo en una base temporal (y, desde el 11-12-2026, del último respaldo horario de MongoDB) | Mensual (respaldo horario: cada vez que se repita la Tarea 2) | pg_restore y mongorestore a una base distinta; `npm run respaldo:probar-mongo-horario` para el horario | Catalina        | Informe de la prueba con el tiempo que tomó | Existe (local y en AWS). En el servidor de AWS: `infra/aws/respaldo-prueba.timer` instalado y habilitado; medido el 11-12-2026 (`evidencias/aws_2026-12-11/tarea2_respaldos.txt`): diario 1420 ms, horario de MongoDB 1579 ms. |
 | 8       | Revisar dependencias desactualizadas y actualizar las menores con pruebas                                                  | Mensual                 | npm outdated · npm update                     | Génesis         | Pull request revisado y CI en verde         | Parcial        |
 | 9       | Revisar cuentas activas: bajas, cambios de rol y segundo factor                                                            | Mensual                 | Pantalla Usuarios                             | Malia           | Lista revisada                              | Existe         |
 | 10      | Repetir las pruebas manuales críticas (permisos, flujo completo, validación, segundo factor, celular)                      | Mensual                 | Protocolo PM-04, 05, 06, 10, 13 y 25          | Malia           | Fichas de ejecución                         | Existe         |
@@ -92,7 +92,30 @@ Tabla 5. Tareas por evento.
 
 # 6. Respaldo y recuperación
 
-**Objetivos.** Perder como máximo **24 horas** de datos (un respaldo completo por día) y volver a operar en **4 horas o menos** desde cero. Son objetivos del plan: se comprueban con la prueba de restauración mensual y el simulacro semestral.
+**Objetivos (actualizados el 11-12-2026, Tarea 2 de esa sesión).** Perder como máximo **1 hora**
+de datos y volver a operar en **4 horas o menos** desde cero. El objetivo de 1 hora reemplaza al de
+24 horas de antes: en el servidor real de AWS, el respaldo diario combinado no bastaba para eso,
+así que MongoDB pasó a respaldarse cada hora (ver más abajo); PostgreSQL ya lo cumplía solo con el
+respaldo automático de RDS. En el equipo local (desarrollo, fuera de AWS) sigue rigiendo el
+respaldo diario descrito abajo, con el objetivo anterior de 24 horas: ese entorno no tiene datos
+reales de Kotoduo, así que no se le aplicó el mismo cambio.
+
+**En AWS (servidor real, medido el 11-12-2026 — ver `evidencias/aws_2026-12-11/tarea2_respaldos.txt`
+para el detalle y los comandos exactos).**
+
+| Base | Mecanismo | RPO (pérdida máxima real) | RTO (tiempo de recuperación medido) |
+|---|---|---|---|
+| PostgreSQL (RDS) | Respaldo automático de RDS con restauración a un punto en el tiempo (PITR); retención 7 días. Sin cambios esta sesión (Tarea 2a era solo lectura). | **~3-5 minutos** (rezago real medido entre la hora del servidor y `LatestRestorableTime`). | **No medido** para una restauración real de RDS (crear una instancia nueva queda fuera de una tarea de "solo lectura"). Como mecanismo secundario (el `pg_dump`/`pg_restore` lógico diario de abajo), restaurar en una base de prueba tardó **1092 ms** — no representa el tiempo real de un PITR de RDS. |
+| MongoDB (en la propia EC2, sin equivalente a RDS) | Respaldo propio nuevo cada hora (`mongodump` a S3, prefijo `mongo-horario/`, `infra/aws/respaldo-mongo-horario.timer`), además del respaldo diario combinado que ya existía. Retención por capas en S3: horario 2 días, diario 7 días (`infra/aws/respaldo-s3-lifecycle.json`). | **Hasta ~60 minutos** (antes: hasta 24 horas, con solo el respaldo diario). No hay PITR nativo porque Mongo no es un servicio administrado aquí. | **1579 ms** medidos de verdad (descarga de S3 1097 ms + `mongorestore` 482 ms) restaurando el último respaldo horario en una base temporal (`sst_restauracion_horario`), con los datos reales de hoy (382 eventos de Bitácora, 7 diseños). El respaldo diario combinado tardó 328 ms de `mongorestore`. |
+
+Ninguno de estos tiempos de RTO es cero ni se afirma "sin pérdida": son los tiempos reales de
+restaurar en una base **temporal** de prueba, con el volumen de datos de hoy (chico, de
+demostración) — con datos de producción reales el `pg_restore`/`mongorestore` tomaría más tiempo, y
+ese número habría que volver a medirlo entonces.
+
+**En el equipo local (desarrollo).** Perder como máximo **24 horas** de datos (un respaldo completo
+por día) y volver a operar en **4 horas o menos** desde cero. Son objetivos del plan: se comprueban
+con la prueba de restauración mensual y el simulacro semestral.
 
 **Qué se respalda.** La base sst_kotoduo de PostgreSQL (formato de pg_dump), la base sst_kotoduo de MongoDB con GridFS (los PDF de diseño están dentro de la base) y el archivo .env. **La clave SST_MFA_CLAVE se guarda aparte**, en un administrador de contraseñas: si se guardara junto al respaldo, quien robe el respaldo tendría los secretos del segundo factor y la clave para abrirlos.
 
