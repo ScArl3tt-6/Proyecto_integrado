@@ -113,6 +113,33 @@ restaurar en una base **temporal** de prueba, con el volumen de datos de hoy (ch
 demostración) — con datos de producción reales el `pg_restore`/`mongorestore` tomaría más tiempo, y
 ese número habría que volver a medirlo entonces.
 
+**Si se perdiera la EC2 completa (no solo los datos) — estimación honesta, NO MEDIDA, 12-12-2026.**
+RDS (PostgreSQL) y los respaldos en S3 son recursos de AWS aparte: sobreviven aunque se destruya la
+EC2, así que este escenario no implica perder los datos de PostgreSQL. Lo que hay que reconstruir es
+la EC2 en sí (Node.js, el MongoDB propio y Nginx) y los secretos que solo viven ahí (nunca
+respaldados, a propósito, por seguridad).
+
+- Con script ya probado (hoy mismo, 12-12-2026, al corregir la dependencia `mongodb`): aprovisionar
+  el sistema operativo (`infra/aws/servidor-preparar.sh`: Node 24, MongoDB 8, Nginx, AWS CLI,
+  cliente `psql`), desplegar el código (el mismo comando de hoy: clonar desde GitHub + `npm ci`),
+  instalar los temporizadores de respaldo (`infra/aws/respaldo-instalar-timers.sh`) y configurar
+  Nginx (`infra/aws/nginx-configurar.sh`). Ninguno de estos scripts se ha cronometrado de punta a
+  punta en un simulacro real de rearme completo.
+- Sin script, manuales y **sin probar**: crear desde cero los usuarios de autenticación de MongoDB
+  (no existe ningún script para esto en el repositorio; se hizo a mano la primera vez y esas
+  credenciales solo viven en el servidor), reconstruir a mano `/etc/sst-kotoduo/.env` completo
+  (`SST_JWT_SECRETO`, `SST_MFA_CLAVE` y las credenciales nuevas de Mongo; las de PostgreSQL sí se
+  regeneran solas con `configurar-bases.sh`), y avisar a API Gateway del nuevo secreto
+  `X-Origin-Verify` que Nginx genera de nuevo en el servidor nuevo (y, si la IP elástica no
+  sobrevive, también la URL de la integración). Restaurar el último respaldo de Mongo sobre la base
+  **real** (no una temporal) tampoco se ha probado así; solo se midió en bases temporales (tabla de
+  arriba).
+- **Estimación honesta: entre 3 y 6 horas**, si todo sale bien, dominada por esos pasos manuales y
+  no por los scripts (que juntos no deberían tomar más de 30-40 minutos). El número real podría ser
+  mayor: nunca se ha ejecutado este rearme completo como un simulacro cronometrado, y la cuenta de
+  AWS Academy Learner Lab agrega su propia variable (sesiones que vencen, posible pérdida de la IP
+  elástica) que tampoco se ha puesto a prueba.
+
 **En el equipo local (desarrollo).** Perder como máximo **24 horas** de datos (un respaldo completo
 por día) y volver a operar en **4 horas o menos** desde cero. Son objetivos del plan: se comprueban
 con la prueba de restauración mensual y el simulacro semestral.
